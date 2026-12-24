@@ -16,6 +16,8 @@ import org.jcodec.codecs.h264.io.model.VUIParameters;
 import com.limelight.BuildConfig;
 import com.limelight.LimeLog;
 import com.limelight.R;
+import com.limelight.cwt.CwtMetricsLogger;
+import com.limelight.cwt.CwtMetricsSnapshot;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.PreferenceConfiguration;
@@ -108,6 +110,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private VideoStats activeWindowVideoStats;
     private VideoStats lastWindowVideoStats;
     private VideoStats globalVideoStats;
+
+    private static final int METRICS_SUMMARY_PERIOD_MS = 60000;
+    private final VideoStats minuteVideoStats = new VideoStats();
+    private CwtMetricsLogger metricsLogger;
 
     private long lastTimestampUs;
     private int lastFrameNumber;
@@ -682,7 +688,36 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.videoFormat = format;
         this.refreshRate = redrawRate;
 
-        return initializeDecoder(false);
+        int err = initializeDecoder(false);
+        if (err == 0 && metricsLogger != null) {
+            metricsLogger.logStart(format, width, height, redrawRate, videoDecoder.getName());
+        }
+        return err;
+    }
+
+    // Must be called before the connection starts
+    public void setMetricsLogger(CwtMetricsLogger metricsLogger) {
+        this.metricsLogger = metricsLogger;
+    }
+
+    private static CwtMetricsSnapshot snapshotMetrics(VideoStats stats) {
+        CwtMetricsSnapshot snapshot = new CwtMetricsSnapshot();
+        if (stats.measurementStartTimestamp != 0) {
+            snapshot.elapsedMs = SystemClock.uptimeMillis() - stats.measurementStartTimestamp;
+        }
+        snapshot.decoderTimeMs = stats.decoderTimeMs;
+        snapshot.totalTimeMs = stats.totalTimeMs;
+        snapshot.totalFrames = stats.totalFrames;
+        snapshot.framesReceived = stats.totalFramesReceived;
+        snapshot.framesRendered = stats.totalFramesRendered;
+        snapshot.framesLost = stats.framesLost;
+        snapshot.lossEvents = stats.frameLossEvents;
+        snapshot.minHostLatency = stats.minHostProcessingLatency;
+        snapshot.maxHostLatency = stats.maxHostProcessingLatency;
+        snapshot.totalHostLatency = stats.totalHostProcessingLatency;
+        snapshot.hostLatencyFrames = stats.framesWithHostProcessingLatency;
+        snapshot.rttInfo = MoonBridge.getEstimatedRttInfo();
+        return snapshot;
     }
 
     // All threads that interact with the MediaCodec instance must call this function regularly!
@@ -1249,6 +1284,16 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     @Override
     public void cleanup() {
         videoDecoder.release();
+
+        // All threads that touch the stats are gone by now, and audio has already stopped
+        if (metricsLogger != null) {
+            VideoStats sessionStats = new VideoStats();
+            sessionStats.copy(globalVideoStats);
+            if (activeWindowVideoStats.measurementStartTimestamp != 0) {
+                sessionStats.add(activeWindowVideoStats); // The last, incomplete window
+            }
+            metricsLogger.finishSession(snapshotMetrics(sessionStats));
+        }
     }
 
     @Override
@@ -1412,6 +1457,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             }
 
             globalVideoStats.add(activeWindowVideoStats);
+            if (metricsLogger != null) {
+                minuteVideoStats.add(activeWindowVideoStats);
+                if (SystemClock.uptimeMillis() - minuteVideoStats.measurementStartTimestamp >= METRICS_SUMMARY_PERIOD_MS) {
+                    metricsLogger.logSummary(snapshotMetrics(minuteVideoStats));
+                    minuteVideoStats.clear();
+                }
+            }
             lastWindowVideoStats.copy(activeWindowVideoStats);
             activeWindowVideoStats.clear();
             activeWindowVideoStats.measurementStartTimestamp = SystemClock.uptimeMillis();
