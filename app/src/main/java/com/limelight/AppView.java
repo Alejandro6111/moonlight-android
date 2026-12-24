@@ -5,11 +5,11 @@ import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.cwt.CwtGame;
+import com.limelight.cwt.CwtGameDetails;
 import com.limelight.cwt.CwtLibrary;
 import com.limelight.cwt.CwtLibraryFilterBar;
 import com.limelight.grid.AppGridAdapter;
@@ -77,6 +77,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private boolean cwtLaunchInProgress;
     private AppObject contextMenuApp;
     private AlertDialog closeCwtGameDialog;
+    private AlertDialog rateCwtGameDialog;
 
     private final static int START_OR_RESUME_ID = 1;
     private final static int QUIT_ID = 2;
@@ -88,6 +89,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private final static int CWT_RESUME_ID = 9;
     private final static int CWT_CLOSE_ID = 10;
     private final static int CWT_DETAILS_ID = 11;
+    private final static int CWT_FAVORITE_ID = 12;
+    private final static int CWT_RATE_ID = 13;
 
     public final static String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
 
@@ -391,6 +394,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         if (closeCwtGameDialog != null) {
             closeCwtGameDialog.dismiss();
         }
+        if (rateCwtGameDialog != null) {
+            rateCwtGameDialog.dismiss();
+        }
         if (cwtLibrary != null) {
             cwtLibrary.destroy();
             cwtLibrary = null;
@@ -600,7 +606,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         else {
             menu.add(Menu.NONE, CWT_PLAY_ID, 1, R.string.cwt_play);
         }
-        menu.add(Menu.NONE, CWT_DETAILS_ID, 3, R.string.title_details);
+        menu.add(Menu.NONE, CWT_FAVORITE_ID, 3,
+                game.cwtGame.favorite ? R.string.cwt_favorite_remove : R.string.cwt_favorite_add);
+        menu.add(Menu.NONE, CWT_RATE_ID, 4, R.string.cwt_rate);
+        menu.add(Menu.NONE, CWT_DETAILS_ID, 5, R.string.title_details);
     }
 
     private boolean onCwtContextItemSelected(MenuItem item, AppObject game) {
@@ -622,15 +631,33 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 confirmCloseCwtGame(game.cwtGame);
                 return true;
 
+            case CWT_FAVORITE_ID:
+                if (cwtLibrary != null) {
+                    cwtLibrary.setFavorite(game.cwtGame, !game.cwtGame.favorite, this::showCwtError);
+                }
+                return true;
+
+            case CWT_RATE_ID:
+                rateCwtGameDialog = CwtGameDetails.showRatingDialog(this, game.cwtGame, rating -> {
+                    if (cwtLibrary != null) {
+                        cwtLibrary.setRating(game.cwtGame, rating, this::showCwtError);
+                    }
+                });
+                return true;
+
             case CWT_DETAILS_ID:
                 Dialog.displayDialog(this, getResources().getString(R.string.title_details),
-                        getString(R.string.cwt_game_details, game.cwtGame.name, game.cwtGame.source,
-                                String.format(Locale.getDefault(), "%.1f", game.cwtGame.playtimeMs / 3600000.0)),
-                        false);
+                        CwtGameDetails.describe(this, game.cwtGame), false);
                 return true;
 
             default:
                 return super.onContextItemSelected(item);
+        }
+    }
+
+    private void showCwtError(String error) {
+        if (error != null) {
+            Toast.makeText(this, error, Toast.LENGTH_LONG).show();
         }
     }
 

@@ -5,6 +5,8 @@
     <string name="cwt_summary_linked">Vinculado a %1$s</string>
     <string name="cwt_summary_not_linked">Sin vincular — toca para pegar código</string>
     <string name="cwt_title_floating_buttons">Mostrar botones flotantes (Captura, Clip, Cerrar)</string>
+    <string name="cwt_title_migrate_windows">Mover ventanas al monitor virtual</string>
+    <string name="cwt_summary_migrate_windows">Al abrir un juego desde la biblioteca, las ventanas y pestañas abiertas en el PC se mueven al monitor virtual, sin cambiar el monitor principal. Vuelven a su sitio al cerrar el juego.</string>
     <string name="cwt_link_message">En el PC, abre Ajustes → Dispositivos vinculados → Vincular teléfono en Centro Windows Total, copia el código completo y pégalo aquí.</string>
     <string name="cwt_link">Vincular</string>
     <string name="cwt_paste">Pegar</string>
@@ -31,6 +33,12 @@
     <string name="cwt_resume">Reanudar</string>
     <string name="cwt_opening">Abriendo %1$s…</string>
     <string name="cwt_game_details">%1$s\n\nOrigen: %2$s\nTiempo jugado: %3$s h</string>
+    <string name="cwt_game_details_rating">Nota: %1$s</string>
+    <string name="cwt_game_details_favorite">★ Favorito</string>
+    <string name="cwt_favorite_add">Añadir a favoritos</string>
+    <string name="cwt_favorite_remove">Quitar de favoritos</string>
+    <string name="cwt_rate">Calificar…</string>
+    <string name="cwt_rate_title">Calificar %1$s</string>
     <string name="cwt_close_game_message">Se le pedirá a su ventana que se cierre. Puedes perder el progreso sin guardar.</string>
     <string name="cwt_no_sunshine_apps">Las aplicaciones de Sunshine aún no han cargado. Inténtalo de nuevo en un momento</string>
     <string name="cwt_library_forbidden">Para ver aquí tus juegos, activa el permiso Biblioteca de este dispositivo en Centro Windows Total, en Ajustes → Dispositivos vinculados</string>

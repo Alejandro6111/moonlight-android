@@ -13,6 +13,7 @@ import java.util.UUID;
 public final class CwtLinkStore {
     public static final String LINK_PREFERENCE_KEY = "cwt_link";
     public static final String FLOATING_BUTTONS_PREFERENCE_KEY = "checkbox_cwt_floating_buttons";
+    public static final String MIGRATE_WINDOWS_PREFERENCE_KEY = "checkbox_cwt_migrate_windows";
 
     private static final float DEFAULT_X = 0.92f;
     private static final float DEFAULT_Y = 0.08f;
@@ -87,6 +88,11 @@ public final class CwtLinkStore {
 
     public boolean areFloatingButtonsEnabled() {
         return settings.getBoolean(FLOATING_BUTTONS_PREFERENCE_KEY, true);
+    }
+
+    /** Whether the PC's windows go to the virtual monitor while a game launched from here is open. */
+    public boolean isMigrateWindowsEnabled() {
+        return settings.getBoolean(MIGRATE_WINDOWS_PREFERENCE_KEY, true);
     }
 
     /** The search isn't persisted, so it's always empty. */

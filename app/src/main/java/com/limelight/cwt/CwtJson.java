@@ -35,7 +35,7 @@ final class CwtJson {
         return object;
     }
 
-    /** Encodes a flat object of strings, numbers and booleans. */
+    /** Encodes a flat object of strings, numbers, booleans and nulls. */
     static String write(Map<String, ?> object) {
         StringBuilder sb = new StringBuilder("{");
         for (Map.Entry<String, ?> entry : object.entrySet()) {
@@ -44,7 +44,8 @@ final class CwtJson {
             }
             appendString(sb, entry.getKey());
             sb.append(':');
-            if (entry.getValue() instanceof Number || entry.getValue() instanceof Boolean) {
+            if (entry.getValue() == null || entry.getValue() instanceof Number ||
+                    entry.getValue() instanceof Boolean) {
                 sb.append(entry.getValue());
             }
             else {

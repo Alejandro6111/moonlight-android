@@ -3,12 +3,17 @@ package com.limelight.cwt;
 import com.limelight.cwt.CwtPairUriAndClientTest.FakePc;
 
 import org.junit.Test;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import static com.limelight.cwt.CwtPairUriAndClientTest.assertHeader;
 import static org.junit.Assert.assertArrayEquals;
@@ -248,6 +253,34 @@ public class CwtLibraryTest {
         }
     }
 
+    @Test
+    public void parsesWhetherMonitorsAreVirtual() {
+        List<CwtMonitor> monitors = CwtLinkClient.parseMonitors(CwtJson.parseObject("{\"monitors\":[" +
+                "{\"id\":\"a\",\"virtual\":true},{\"id\":\"b\",\"virtual\":false},{\"id\":\"c\"}," +
+                "{\"id\":\"d\",\"virtual\":null},{\"id\":\"e\",\"virtual\":\"true\"}]}"));
+        assertEquals(5, monitors.size());
+        assertEquals(Boolean.TRUE, monitors.get(0).virtualMonitor);
+        assertEquals(Boolean.FALSE, monitors.get(1).virtualMonitor);
+        for (CwtMonitor monitor : monitors.subList(2, 5)) {
+            assertNull(monitor.virtualMonitor);
+        }
+    }
+
+    @Test
+    public void trustsThePcAboutVirtualMonitors() {
+        CwtMonitor misleading = new CwtMonitor("a", 1, "VDD by MTT", 1, 1, 60, true, false);
+        CwtMonitor generic = new CwtMonitor("b", 2, "Generic PnP Monitor", 1, 1, 60, false, true);
+        assertEquals(generic, CwtLibraryHelper.selectStreamMonitor(Arrays.asList(misleading, generic)));
+        assertNull(CwtLibraryHelper.selectStreamMonitor(Collections.singletonList(misleading)));
+
+        // The name only matters if the PC doesn't tell
+        CwtMonitor unknownGeneric = new CwtMonitor("c", 3, "Generic PnP Monitor", 1, 1, 60, false, null);
+        CwtMonitor unknownVirtual = new CwtMonitor("d", 4, "VDD by MTT", 1, 1, 60, false, null);
+        assertEquals(unknownVirtual, CwtLibraryHelper.selectStreamMonitor(
+                Arrays.asList(misleading, unknownGeneric, unknownVirtual)));
+        assertNull(CwtLibraryHelper.selectStreamMonitor(Collections.singletonList(unknownGeneric)));
+    }
+
     // ---- Launching ----
 
     @Test
@@ -255,12 +288,140 @@ public class CwtLibraryTest {
         assertEquals("{\"id\":\"" + COMMAND_ID + "\",\"kind\":\"launch_game\",\"game_id\":42," +
                         "\"monitor_id\":\"\\\\\\\\.\\\\DISPLAY9\",\"make_primary\":true,\"button\":\"hide\"," +
                         "\"expires_ms\":" + (NOW + 30000) + "}",
-                CwtLinkClient.launchGameJson(COMMAND_ID, 42, "\\\\.\\DISPLAY9", true, "hide", NOW));
+                CwtLinkClient.launchGameJson(COMMAND_ID, 42, "\\\\.\\DISPLAY9", true, false, "hide", NOW));
 
         String withoutMonitor = "{\"id\":\"" + COMMAND_ID + "\",\"kind\":\"launch_game\",\"game_id\":42," +
                 "\"make_primary\":false,\"button\":\"hide\",\"expires_ms\":" + (NOW + 30000) + "}";
-        assertEquals(withoutMonitor, CwtLinkClient.launchGameJson(COMMAND_ID, 42, null, false, "hide", NOW));
-        assertEquals(withoutMonitor, CwtLinkClient.launchGameJson(COMMAND_ID, 42, "", false, "hide", NOW));
+        assertEquals(withoutMonitor, CwtLinkClient.launchGameJson(COMMAND_ID, 42, null, false, false, "hide", NOW));
+        assertEquals(withoutMonitor, CwtLinkClient.launchGameJson(COMMAND_ID, 42, "", false, false, "hide", NOW));
+    }
+
+    @Test
+    public void formatsLaunchCommandsThatMigrateWindows() {
+        String migrating = "{\"id\":\"" + COMMAND_ID + "\",\"kind\":\"launch_game\",\"game_id\":42," +
+                "\"monitor_id\":\"\\\\\\\\.\\\\DISPLAY9\",\"make_primary\":false,\"migrate_windows\":true," +
+                "\"button\":\"hide\",\"expires_ms\":" + (NOW + 30000) + "}";
+        assertEquals(migrating,
+                CwtLinkClient.launchGameJson(COMMAND_ID, 42, "\\\\.\\DISPLAY9", false, true, "hide", NOW));
+        // Migrating never changes the primary monitor
+        assertEquals(migrating,
+                CwtLinkClient.launchGameJson(COMMAND_ID, 42, "\\\\.\\DISPLAY9", true, true, "hide", NOW));
+
+        // There's nowhere to move the windows without a monitor
+        for (String monitorId : new String[] { null, "" }) {
+            assertFalse(CwtLinkClient.launchGameJson(COMMAND_ID, 42, monitorId, false, true, "hide", NOW)
+                    .contains("migrate_windows"));
+        }
+    }
+
+    @Test
+    public void launchesGamesMigratingWindows() throws Exception {
+        try (FakePc pc = new FakePc()) {
+            CwtLinkClient client = pc.createClient(pc.fingerprint);
+
+            pc.respond(202, "{\"state\":\"running\",\"code\":\"starting\",\"message\":\"\"}");
+            assertTrue(client.launchGame(42, "\\\\.\\DISPLAY9", true, true, "hide").isAccepted());
+            Map<String, Object> body = body(pc.requests.get(0));
+            assertEquals("\\\\.\\DISPLAY9", CwtJson.getString(body, "monitor_id"));
+            assertEquals(Boolean.FALSE, body.get("make_primary"));
+            assertEquals(Boolean.TRUE, body.get("migrate_windows"));
+
+            pc.respond(202, "{\"state\":\"running\",\"code\":\"starting\",\"message\":\"\"}");
+            assertTrue(client.launchGame(42, "\\\\.\\DISPLAY9", true, false, "hide").isAccepted());
+            body = body(pc.requests.get(1));
+            assertEquals(Boolean.TRUE, body.get("make_primary"));
+            assertFalse(body.containsKey("migrate_windows"));
+        }
+    }
+
+    // ---- Favorites and ratings ----
+
+    @Test
+    public void formatsGameMeta() {
+        assertEquals("{\"favorite\":true}", CwtLinkClient.gameMetaJson(true, null));
+        assertEquals("{\"favorite\":false}", CwtLinkClient.gameMetaJson(false, null));
+        assertEquals("{\"rating\":0}", CwtLinkClient.gameMetaJson(null, 0));
+        assertEquals("{\"rating\":50}", CwtLinkClient.gameMetaJson(null, 50));
+        assertEquals("{\"rating\":null}", CwtLinkClient.gameMetaJson(null, CwtGame.NO_RATING));
+        assertEquals("{\"favorite\":true,\"rating\":45}", CwtLinkClient.gameMetaJson(true, 45));
+    }
+
+    @Test
+    public void updatesGameMeta() throws Exception {
+        CwtLinkClient client;
+        try (FakePc pc = new FakePc()) {
+            client = pc.createClient(pc.fingerprint);
+
+            pc.respond(200, "{\"ok\":true,\"id\":42}");
+            CwtLinkClient.CommandResult result = client.updateGameMeta(42, true, null);
+            assertTrue(result.isCompleted());
+            assertTrue(result.isAccepted());
+            assertTrue(pc.requests.get(0).startsWith("POST /v1/library/42/meta HTTP/1.1\r\n"));
+            assertHeader(pc.requests.get(0), "Authorization: Bearer device.cred");
+            assertEquals(Collections.singletonMap("favorite", true), body(pc.requests.get(0)));
+
+            pc.respond(200, "{\"ok\":true,\"id\":42}");
+            assertTrue(client.updateGameMeta(42, null, 35).isAccepted());
+            assertEquals(Collections.singletonMap("rating", 35L), body(pc.requests.get(1)));
+
+            pc.respond(200, "{\"ok\":true,\"id\":42}");
+            assertTrue(client.updateGameMeta(42, null, CwtGame.NO_RATING).isAccepted());
+            assertEquals(Collections.singletonMap("rating", null), body(pc.requests.get(2)));
+
+            pc.respond(403, "{\"error\":{\"code\":\"forbidden\",\"message\":\"\"}}");
+            result = client.updateGameMeta(42, true, null);
+            assertFalse(result.isAccepted());
+            assertEquals("forbidden", result.code);
+
+            pc.respond(401, "{\"error\":{\"code\":\"revoked\",\"message\":\"Ya no está vinculado\"}}");
+            result = client.updateGameMeta(42, true, null);
+            assertFalse(result.isAccepted());
+            assertEquals("revoked", result.code);
+            assertEquals("Ya no está vinculado", result.message);
+
+            for (String unexpected : new String[] { "{}", "<html>" }) {
+                pc.respond(200, unexpected);
+                result = client.updateGameMeta(42, true, null);
+                assertFalse(result.isAccepted());
+                assertEquals(CwtLinkClient.ERROR_BAD_RESPONSE, result.code);
+            }
+        }
+
+        CwtLinkClient.CommandResult unanswered = client.updateGameMeta(42, true, null);
+        assertEquals(CwtLinkClient.ERROR_NO_RESPONSE, unanswered.code);
+        assertFalse(unanswered.isAccepted());
+    }
+
+    @Test
+    public void convertsRatingChoices() {
+        assertEquals(CwtGame.NO_RATING, CwtLibraryHelper.choiceToRating(0));
+        assertEquals(5, CwtLibraryHelper.choiceToRating(1));
+        assertEquals(50, CwtLibraryHelper.choiceToRating(CwtLibraryHelper.RATING_CHOICE_COUNT - 1));
+        for (int i = 0; i < CwtLibraryHelper.RATING_CHOICE_COUNT; i++) {
+            assertEquals(i, CwtLibraryHelper.ratingToChoice(CwtLibraryHelper.choiceToRating(i)));
+        }
+        // Valid on the PC, but not in the list
+        assertEquals(-1, CwtLibraryHelper.ratingToChoice(0));
+        assertEquals(-1, CwtLibraryHelper.ratingToChoice(43));
+    }
+
+    // ---- Settings ----
+
+    @Test
+    public void migratingWindowsIsAnEnabledSettingByDefault() throws Exception {
+        NodeList settings = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(new File("src/main/res/xml/preferences.xml")).getElementsByTagName("CheckBoxPreference");
+        int found = 0;
+        for (int i = 0; i < settings.getLength(); i++) {
+            Element setting = (Element)settings.item(i);
+            if (CwtLinkStore.MIGRATE_WINDOWS_PREFERENCE_KEY.equals(setting.getAttribute("android:key"))) {
+                found++;
+                assertEquals("true", setting.getAttribute("android:defaultValue"));
+                assertEquals("@string/cwt_category",
+                        ((Element)setting.getParentNode()).getAttribute("android:title"));
+            }
+        }
+        assertEquals(1, found);
     }
 
     @Test
@@ -277,7 +438,7 @@ public class CwtLibraryTest {
 
             String request = pc.requests.get(0);
             assertTrue(request.startsWith("POST /v1/commands HTTP/1.1\r\n"));
-            Map<String, Object> body = CwtJson.parseObject(request.substring(request.indexOf("\r\n\r\n") + 4));
+            Map<String, Object> body = body(request);
             assertEquals(36, CwtJson.getString(body, "id").length());
             assertEquals("launch_game", CwtJson.getString(body, "kind"));
             assertEquals(42, CwtJson.getLong(body, "game_id"));
@@ -318,6 +479,10 @@ public class CwtLibraryTest {
         assertFalse(CwtLibraryHelper.isSamePc("192.168.0.10", "MY-PC", "MY-PC-2", "192.168.0.11", null));
         assertFalse(CwtLibraryHelper.isSamePc("", "", "", "", null));
         assertFalse(CwtLibraryHelper.isSamePc("192.168.0.10", "MY-PC", null));
+    }
+
+    private static Map<String, Object> body(String request) {
+        return CwtJson.parseObject(request.substring(request.indexOf("\r\n\r\n") + 4));
     }
 
     private static CwtGame game(long id, String name, String sortName, boolean installed, boolean favorite) {

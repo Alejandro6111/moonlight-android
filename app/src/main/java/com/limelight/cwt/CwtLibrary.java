@@ -46,6 +46,7 @@ public final class CwtLibrary {
     }
 
     private final Context context;
+    private final CwtLinkStore store;
     private final CwtLinkClient client;
     private final CwtCoverLoader coverLoader;
     private final Listener listener;
@@ -81,6 +82,7 @@ public final class CwtLibrary {
 
     private CwtLibrary(Context context, CwtLinkStore store, Listener listener) {
         this.context = context;
+        this.store = store;
         this.listener = listener;
         client = store.createClient();
         coverLoader = new CwtCoverLoader(context, client, store.getLinkKey());
@@ -123,8 +125,12 @@ public final class CwtLibrary {
             } catch (IOException e) {
                 LimeLog.warning("Unable to get the monitors from CWT: " + e);
             }
+            // Read each time, because the user may change it in Settings while the grid is open
+            boolean migrateWindows = monitor != null && store.isMigrateWindowsEnabled();
+            boolean makePrimary = monitor != null && !migrateWindows;
             // Moonlight already shows its own floating buttons
-            return client.launchGame(game.id, monitor != null ? monitor.id : null, monitor != null, "hide");
+            return client.launchGame(game.id, monitor != null ? monitor.id : null, makePrimary, migrateWindows,
+                    "hide");
         }, commandListener);
     }
 
@@ -132,6 +138,24 @@ public final class CwtLibrary {
         runCommand(() -> client.sendCommand("close_game", game.id), error -> {
             // The game takes a moment to close its window
             handler.postDelayed(refreshRunnable, REFRESH_AFTER_CLOSE_MS);
+            commandListener.onFinished(error);
+        });
+    }
+
+    public void setFavorite(CwtGame game, boolean favorite, CommandListener commandListener) {
+        updateMeta(game, favorite, null, commandListener);
+    }
+
+    /** @param rating tenths of a star, from 0 to 50, or CwtGame.NO_RATING to remove it */
+    public void setRating(CwtGame game, int rating, CommandListener commandListener) {
+        updateMeta(game, null, rating, commandListener);
+    }
+
+    private void updateMeta(CwtGame game, Boolean favorite, Integer rating, CommandListener commandListener) {
+        runCommand(() -> client.updateGameMeta(game.id, favorite, rating), error -> {
+            if (error == null) {
+                refresh();
+            }
             commandListener.onFinished(error);
         });
     }

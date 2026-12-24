@@ -6,6 +6,8 @@
     <string name="cwt_summary_linked">Linked to %1$s</string>
     <string name="cwt_summary_not_linked">Not linked — tap to paste a code</string>
     <string name="cwt_title_floating_buttons">Show floating buttons (Capture, Clip, Close)</string>
+    <string name="cwt_title_migrate_windows">Move windows to the virtual monitor</string>
+    <string name="cwt_summary_migrate_windows">When you open a game from the library, the windows and tabs open on your PC move to the virtual monitor, without changing the primary monitor. They go back to their place when the game closes.</string>
     <string name="cwt_link_message">On your PC, open Settings → Linked devices → Link phone in Centro Windows Total, copy the full code and paste it here.</string>
     <string name="cwt_link">Link</string>
     <string name="cwt_paste">Paste</string>
@@ -32,6 +34,13 @@
     <string name="cwt_resume">Resume</string>
     <string name="cwt_opening">Opening %1$s…</string>
     <string name="cwt_game_details">%1$s\n\nSource: %2$s\nPlayed: %3$s h</string>
+    <string name="cwt_game_details_rating">Rating: %1$s</string>
+    <string name="cwt_game_details_favorite">★ Favorite</string>
+    <string name="cwt_favorite_add">Add to favorites</string>
+    <string name="cwt_favorite_remove">Remove from favorites</string>
+    <string name="cwt_rate">Rate…</string>
+    <string name="cwt_rate_title">Rate %1$s</string>
+    <string name="cwt_rating_value" translatable="false">%1$.1f ★</string>
     <string name="cwt_close_game_message">Its window will be asked to close. Unsaved progress may be lost.</string>
     <string name="cwt_no_sunshine_apps">Sunshine\'s apps haven\'t loaded yet. Try again in a moment</string>
     <string name="cwt_library_forbidden">To see your games here, enable the Library permission for this device in Centro Windows Total, under Settings → Linked devices</string>

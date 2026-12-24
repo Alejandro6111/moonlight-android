@@ -10,8 +10,15 @@ public final class CwtMonitor {
     public final int height;
     public final int hz;
     public final boolean primary;
+    /** Whether the PC says that it's virtual, or null if the PC is too old to tell. */
+    public final Boolean virtualMonitor;
 
     public CwtMonitor(String id, int number, String name, int width, int height, int hz, boolean primary) {
+        this(id, number, name, width, height, hz, primary, null);
+    }
+
+    public CwtMonitor(String id, int number, String name, int width, int height, int hz, boolean primary,
+                      Boolean virtualMonitor) {
         this.id = id;
         this.number = number;
         this.name = name;
@@ -19,5 +26,6 @@ public final class CwtMonitor {
         this.height = height;
         this.hz = hz;
         this.primary = primary;
+        this.virtualMonitor = virtualMonitor;
     }
 }

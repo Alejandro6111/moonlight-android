@@ -214,6 +214,11 @@
             android:key="checkbox_cwt_floating_buttons"
             android:title="@string/cwt_title_floating_buttons"
             android:defaultValue="true" />
+        <CheckBoxPreference
+            android:key="checkbox_cwt_migrate_windows"
+            android:title="@string/cwt_title_migrate_windows"
+            android:summary="@string/cwt_summary_migrate_windows"
+            android:defaultValue="true" />
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_ui_settings"
         android:key="category_ui_settings">

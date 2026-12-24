@@ -227,8 +227,37 @@ public final class CwtLinkClient {
      * @param button what to do with CWT's own floating button: keep, same or hide
      */
     public CommandResult launchGame(long gameId, String monitorId, boolean makePrimary, String button) {
-        return postCommand(launchGameJson(UUID.randomUUID().toString(), gameId, monitorId, makePrimary, button,
-                System.currentTimeMillis()));
+        return launchGame(gameId, monitorId, makePrimary, false, button);
+    }
+
+    /**
+     * Like the other launchGame(), but it can also move the PC's windows to the monitor of the game
+     * until it's closed.
+     *
+     * @param migrateWindows requires a monitor, and then the primary monitor is never changed
+     */
+    public CommandResult launchGame(long gameId, String monitorId, boolean makePrimary, boolean migrateWindows,
+                                    String button) {
+        return postCommand(launchGameJson(UUID.randomUUID().toString(), gameId, monitorId, makePrimary,
+                migrateWindows, button, System.currentTimeMillis()));
+    }
+
+    /**
+     * Changes the favorite mark and/or the rating of a game. Never throws, like sendCommand().
+     *
+     * @param favorite new state, or null to leave it as it is
+     * @param rating tenths of a star from 0 to 50, {@link CwtGame#NO_RATING} to remove the rating
+     *               (sent as a JSON null), or a Java null to leave it as it is (not sent)
+     */
+    public CommandResult updateGameMeta(long gameId, Boolean favorite, Integer rating) {
+        try {
+            Map<String, Object> response = execute(request("library", Long.toString(gameId), "meta")
+                    .post(RequestBody.create(gameMetaJson(favorite, rating), JSON)));
+            return CwtJson.getBoolean(response, "ok") ? new CommandResult("completed", "", "") :
+                    new CommandResult("rejected", ERROR_BAD_RESPONSE, "");
+        } catch (IOException e) {
+            return failedResult(e);
+        }
     }
 
     /** Never throws: a command that got no answer is reported as unconfirmed. */
@@ -252,11 +281,16 @@ public final class CwtLinkClient {
     private CommandResult postCommand(String json) {
         try {
             return parseCommandResult(execute(request("commands").post(RequestBody.create(json, JSON))));
-        } catch (CwtException e) {
-            return new CommandResult("rejected", e.code, e.getMessage());
         } catch (IOException e) {
-            return new CommandResult("unconfirmed", ERROR_NO_RESPONSE, "");
+            return failedResult(e);
         }
+    }
+
+    private static CommandResult failedResult(IOException e) {
+        if (e instanceof CwtException) {
+            return new CommandResult("rejected", ((CwtException)e).code, e.getMessage());
+        }
+        return new CommandResult("unconfirmed", ERROR_NO_RESPONSE, "");
     }
 
     /** Drops idle connections. */
@@ -295,18 +329,34 @@ public final class CwtLinkClient {
         return CwtJson.write(json);
     }
 
-    static String launchGameJson(String id, long gameId, String monitorId, boolean makePrimary, String button,
-                                 long nowMs) {
+    static String launchGameJson(String id, long gameId, String monitorId, boolean makePrimary,
+                                 boolean migrateWindows, String button, long nowMs) {
+        boolean hasMonitor = monitorId != null && !monitorId.isEmpty();
+        boolean migrate = migrateWindows && hasMonitor;
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("id", id);
         json.put("kind", "launch_game");
         json.put("game_id", gameId);
-        if (monitorId != null && !monitorId.isEmpty()) {
+        if (hasMonitor) {
             json.put("monitor_id", monitorId);
         }
-        json.put("make_primary", makePrimary);
+        json.put("make_primary", makePrimary && !migrate);
+        if (migrate) {
+            json.put("migrate_windows", true);
+        }
         json.put("button", button);
         json.put("expires_ms", nowMs + COMMAND_LIFETIME_MS);
+        return CwtJson.write(json);
+    }
+
+    static String gameMetaJson(Boolean favorite, Integer rating) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        if (favorite != null) {
+            json.put("favorite", favorite);
+        }
+        if (rating != null) {
+            json.put("rating", rating == CwtGame.NO_RATING ? null : rating);
+        }
         return CwtJson.write(json);
     }
 
@@ -358,13 +408,15 @@ public final class CwtLinkClient {
             if (id.isEmpty()) {
                 continue;
             }
+            Object virtual = monitor.get("virtual");
             monitors.add(new CwtMonitor(id,
                     (int)CwtJson.getLong(monitor, "number"),
                     CwtJson.getString(monitor, "name"),
                     (int)CwtJson.getLong(monitor, "width"),
                     (int)CwtJson.getLong(monitor, "height"),
                     (int)CwtJson.getLong(monitor, "hz"),
-                    CwtJson.getBoolean(monitor, "primary")));
+                    CwtJson.getBoolean(monitor, "primary"),
+                    virtual instanceof Boolean ? (Boolean)virtual : null));
         }
         return monitors;
     }
