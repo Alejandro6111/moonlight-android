@@ -532,7 +532,7 @@ public final class CwtLinkClient {
                     .sslSocketFactory(context.getSocketFactory(), trustManager)
                     .hostnameVerifier((hostname, session) -> true)
                     .connectTimeout(4, TimeUnit.SECONDS)
-                    .readTimeout(12, TimeUnit.SECONDS)
+                    .readTimeout(25, TimeUnit.SECONDS)
                     .writeTimeout(12, TimeUnit.SECONDS)
                     .connectionPool(new ConnectionPool(3, KEEP_ALIVE_MS, TimeUnit.MILLISECONDS))
                     .retryOnConnectionFailure(false)
