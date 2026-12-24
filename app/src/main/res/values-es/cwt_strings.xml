@@ -9,7 +9,7 @@
     <string name="cwt_link">Vincular</string>
     <string name="cwt_paste">Pegar</string>
     <string name="cwt_clipboard_empty">El portapapeles está vacío</string>
-    <string name="cwt_pairing">Aprueba este dispositivo en %1$s con los permisos de Actividad, Control de juegos y Capturas…</string>
+    <string name="cwt_pairing">Aprueba este dispositivo en %1$s con los permisos de Actividad, Control de juegos, Biblioteca y Capturas…</string>
     <string name="cwt_unlink">Desvincular</string>
     <string name="cwt_unlink_message">Los botones flotantes dejarán de funcionar hasta que vuelvas a vincular. Para quitar también este dispositivo del PC, revócalo en Ajustes → Dispositivos vinculados.</string>
 
@@ -25,6 +25,15 @@
     <string name="cwt_done">Listo</string>
     <string name="cwt_busy">Espera a que termine la acción anterior</string>
     <string name="cwt_not_linked">Vincula Centro Windows Total en Ajustes para usar este botón</string>
+
+    <!-- Library in the app grid -->
+    <string name="cwt_play">Jugar</string>
+    <string name="cwt_resume">Reanudar</string>
+    <string name="cwt_opening">Abriendo %1$s…</string>
+    <string name="cwt_game_details">%1$s\n\nOrigen: %2$s\nTiempo jugado: %3$s h</string>
+    <string name="cwt_close_game_message">Se le pedirá a su ventana que se cierre. Puedes perder el progreso sin guardar.</string>
+    <string name="cwt_no_sunshine_apps">Las aplicaciones de Sunshine aún no han cargado. Inténtalo de nuevo en un momento</string>
+    <string name="cwt_library_forbidden">Para ver aquí tus juegos, activa el permiso Biblioteca de este dispositivo en Centro Windows Total, en Ajustes → Dispositivos vinculados</string>
 
     <!-- Close game dialog -->
     <string name="cwt_close_title">¿Cerrar %1$s?</string>

@@ -10,7 +10,7 @@
     <string name="cwt_link">Link</string>
     <string name="cwt_paste">Paste</string>
     <string name="cwt_clipboard_empty">The clipboard is empty</string>
-    <string name="cwt_pairing">Approve this device on %1$s, along with the Activity, Game control and Capture permissions…</string>
+    <string name="cwt_pairing">Approve this device on %1$s, along with the Activity, Game control, Library and Capture permissions…</string>
     <string name="cwt_unlink">Unlink</string>
     <string name="cwt_unlink_message">The floating buttons will stop working until you link again. To also remove this device from the PC, revoke it in Settings → Linked devices.</string>
 
@@ -26,6 +26,15 @@
     <string name="cwt_done">Done</string>
     <string name="cwt_busy">Wait for the previous action to finish</string>
     <string name="cwt_not_linked">Link with Centro Windows Total in Settings to use this button</string>
+
+    <!-- Library in the app grid -->
+    <string name="cwt_play">Play</string>
+    <string name="cwt_resume">Resume</string>
+    <string name="cwt_opening">Opening %1$s…</string>
+    <string name="cwt_game_details">%1$s\n\nSource: %2$s\nPlayed: %3$s h</string>
+    <string name="cwt_close_game_message">Its window will be asked to close. Unsaved progress may be lost.</string>
+    <string name="cwt_no_sunshine_apps">Sunshine\'s apps haven\'t loaded yet. Try again in a moment</string>
+    <string name="cwt_library_forbidden">To see your games here, enable the Library permission for this device in Centro Windows Total, under Settings → Linked devices</string>
 
     <!-- Close game dialog -->
     <string name="cwt_close_title">Close %1$s?</string>

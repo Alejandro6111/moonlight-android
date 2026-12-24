@@ -1,6 +1,7 @@
 package com.limelight.cwt;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +72,13 @@ final class CwtJson {
     static Map<String, Object> getObject(Map<String, Object> object, String key) {
         Object value = object.get(key);
         return value instanceof Map ? (Map<String, Object>)value : null;
+    }
+
+    /** Returns an empty list if there's no such array. */
+    @SuppressWarnings("unchecked")
+    static List<Object> getList(Map<String, Object> object, String key) {
+        Object value = object.get(key);
+        return value instanceof List ? (List<Object>)value : Collections.emptyList();
     }
 
     private static void appendString(StringBuilder sb, String value) {

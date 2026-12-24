@@ -10,6 +10,8 @@ import android.widget.TextView;
 import com.limelight.AppView;
 import com.limelight.LimeLog;
 import com.limelight.R;
+import com.limelight.cwt.CwtCoverLoader;
+import com.limelight.cwt.CwtGame;
 import com.limelight.grid.assets.CachedAppAssetLoader;
 import com.limelight.grid.assets.DiskAssetLoader;
 import com.limelight.grid.assets.MemoryAssetLoader;
@@ -36,7 +38,10 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
 
     private CachedAppAssetLoader loader;
     private Set<Integer> hiddenAppIds = new HashSet<>();
+    // Only apps from Sunshine. The CWT games are kept apart and always shown after them.
     private ArrayList<AppView.AppObject> allApps = new ArrayList<>();
+    private final ArrayList<AppView.AppObject> cwtGames = new ArrayList<>();
+    private CwtCoverLoader cwtCoverLoader;
 
     public AppGridAdapter(Context context, PreferenceConfiguration prefs, ComputerDetails computer, String uniqueId, boolean showHiddenApps) {
         super(context, getLayoutIdForPreferences(prefs));
@@ -62,6 +67,7 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
                     itemList.add(app);
                 }
             }
+            itemList.addAll(cwtGames);
         }
         else {
             // Just update the isHidden state to show the correct UI indication
@@ -119,12 +125,19 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         loader.cancelForegroundLoads();
         loader.cancelBackgroundLoads();
         loader.freeCacheMemory();
+        if (cwtCoverLoader != null) {
+            cwtCoverLoader.cancel();
+        }
     }
 
     private static void sortList(List<AppView.AppObject> list) {
         Collections.sort(list, new Comparator<AppView.AppObject>() {
             @Override
             public int compare(AppView.AppObject lhs, AppView.AppObject rhs) {
+                if (lhs.isCwtGame() || rhs.isCwtGame()) {
+                    // CWT games go last and keep their order, since the sort is stable
+                    return Boolean.compare(lhs.isCwtGame(), rhs.isCwtGame());
+                }
                 return lhs.app.getAppName().toLowerCase().compareTo(rhs.app.getAppName().toLowerCase());
             }
         });
@@ -154,16 +167,60 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         allApps.remove(app);
     }
 
+    /** Apps from Sunshine, including the hidden ones. */
+    public List<AppView.AppObject> getSunshineApps() {
+        return Collections.unmodifiableList(allApps);
+    }
+
+    public void setCwtCoverLoader(CwtCoverLoader cwtCoverLoader) {
+        this.cwtCoverLoader = cwtCoverLoader;
+    }
+
+    /** Requires a cover loader. */
+    public void setCwtGames(List<CwtGame> games, long runningGameId) {
+        itemList.removeAll(cwtGames);
+        cwtGames.clear();
+        for (CwtGame game : games) {
+            AppView.AppObject app = new AppView.AppObject(game);
+            app.isRunning = game.id == runningGameId;
+            cwtGames.add(app);
+        }
+        itemList.addAll(cwtGames);
+        notifyDataSetChanged();
+    }
+
+    public void setRunningCwtGame(long runningGameId) {
+        boolean updated = false;
+        for (AppView.AppObject app : cwtGames) {
+            boolean isRunning = app.cwtGame.id == runningGameId;
+            updated |= app.isRunning != isRunning;
+            app.isRunning = isRunning;
+        }
+        if (updated) {
+            notifyDataSetChanged();
+        }
+    }
+
     @Override
     public void clear() {
         super.clear();
         allApps.clear();
+        cwtGames.clear();
     }
 
     @Override
     public void populateView(View parentView, ImageView imgView, ProgressBar prgView, TextView txtView, ImageView overlayView, AppView.AppObject obj) {
-        // Let the cached asset loader handle it
-        loader.populateImageView(obj.app, imgView, txtView);
+        if (obj.isCwtGame()) {
+            cwtCoverLoader.populateImageView(obj.cwtGame, imgView, txtView);
+        }
+        else {
+            if (cwtCoverLoader != null) {
+                cwtCoverLoader.detach(imgView);
+            }
+
+            // Let the cached asset loader handle it
+            loader.populateImageView(obj.app, imgView, txtView);
+        }
 
         if (obj.isRunning) {
             // Show the play button overlay

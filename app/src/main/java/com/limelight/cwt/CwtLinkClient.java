@@ -8,7 +8,9 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -18,6 +20,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
+import okhttp3.ConnectionPool;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -44,6 +47,12 @@ public final class CwtLinkClient {
 
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
     private static final int MAX_RESPONSE_BYTES = 256 * 1024;
+    // Same limit as the PC (kMaxCuerpoJson), because a library may have hundreds of games
+    static final int MAX_LIBRARY_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_COVER_BYTES = 1024 * 1024;
+    // The PC drops idle connections after 5 seconds. Requests aren't retried, so a connection must
+    // never be reused around that time.
+    private static final long KEEP_ALIVE_MS = 4000;
     private static final long COMMAND_LIFETIME_MS = 30000;
     private static final long PAIR_POLL_INTERVAL_MS = 1000;
     // The PC keeps the pairing window open for 2 minutes
@@ -95,6 +104,11 @@ public final class CwtLinkClient {
 
         public boolean isError() {
             return "rejected".equals(state) || "failed".equals(state);
+        }
+
+        /** The PC is carrying out the command, or already did. */
+        public boolean isAccepted() {
+            return !isError() && !ERROR_NO_RESPONSE.equals(code);
         }
     }
 
@@ -172,9 +186,57 @@ public final class CwtLinkClient {
         return parseLive(execute(request("live")));
     }
 
+    /** @param ifNoneMatchEtag ETag of the library that is already known, or empty */
+    public CwtLibraryResult fetchLibrary(String ifNoneMatchEtag) throws IOException {
+        Request.Builder request = request("library");
+        boolean conditional = ifNoneMatchEtag != null && !ifNoneMatchEtag.isEmpty();
+        if (conditional) {
+            request.header("If-None-Match", "\"" + ifNoneMatchEtag + "\"");
+        }
+        try (Response response = send(request)) {
+            if (conditional && response.code() == 304) {
+                return new CwtLibraryResult(ifNoneMatchEtag, true, new ArrayList<>(), "");
+            }
+            try {
+                return parseLibrary(readText(response, MAX_LIBRARY_BYTES));
+            } catch (IllegalArgumentException e) {
+                throw new CwtException(ERROR_BAD_RESPONSE, "");
+            }
+        }
+    }
+
+    /** Returns the cover as a JPEG, or null if the PC doesn't provide it. */
+    public byte[] fetchCoverBytes(long gameId) throws IOException {
+        try (Response response = send(request("library", Long.toString(gameId), "cover"))) {
+            ResponseBody body = response.body();
+            if (!response.isSuccessful() || body.source().request(MAX_COVER_BYTES + 1)) {
+                return null;
+            }
+            return body.bytes();
+        }
+    }
+
+    public List<CwtMonitor> fetchMonitors() throws IOException {
+        return parseMonitors(execute(request("monitors")));
+    }
+
+    /**
+     * Never throws, like sendCommand().
+     *
+     * @param monitorId monitor for the game, or null to let the PC decide
+     * @param button what to do with CWT's own floating button: keep, same or hide
+     */
+    public CommandResult launchGame(long gameId, String monitorId, boolean makePrimary, String button) {
+        return postCommand(launchGameJson(UUID.randomUUID().toString(), gameId, monitorId, makePrimary, button,
+                System.currentTimeMillis()));
+    }
+
     /** Never throws: a command that got no answer is reported as unconfirmed. */
     public CommandResult sendCommand(String kind, long gameId) {
-        String json = commandJson(UUID.randomUUID().toString(), kind, gameId, System.currentTimeMillis());
+        return postCommand(commandJson(UUID.randomUUID().toString(), kind, gameId, System.currentTimeMillis()));
+    }
+
+    private CommandResult postCommand(String json) {
         try {
             return parseCommandResult(execute(request("commands").post(RequestBody.create(json, JSON))));
         } catch (CwtException e) {
@@ -218,6 +280,71 @@ public final class CwtLinkClient {
         json.put("game_id", gameId);
         json.put("expires_ms", nowMs + COMMAND_LIFETIME_MS);
         return CwtJson.write(json);
+    }
+
+    static String launchGameJson(String id, long gameId, String monitorId, boolean makePrimary, String button,
+                                 long nowMs) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("id", id);
+        json.put("kind", "launch_game");
+        json.put("game_id", gameId);
+        if (monitorId != null && !monitorId.isEmpty()) {
+            json.put("monitor_id", monitorId);
+        }
+        json.put("make_primary", makePrimary);
+        json.put("button", button);
+        json.put("expires_ms", nowMs + COMMAND_LIFETIME_MS);
+        return CwtJson.write(json);
+    }
+
+    /** @throws IllegalArgumentException if the text isn't valid JSON */
+    @SuppressWarnings("unchecked")
+    static CwtLibraryResult parseLibrary(String text) {
+        Map<String, Object> json = CwtJson.parseObject(text);
+        List<CwtGame> games = new ArrayList<>();
+        for (Object item : CwtJson.getList(json, "games")) {
+            if (!(item instanceof Map)) {
+                continue;
+            }
+            Map<String, Object> game = (Map<String, Object>)item;
+            long id = CwtJson.getLong(game, "id");
+            if (id <= 0) {
+                continue;
+            }
+            games.add(new CwtGame(id,
+                    CwtJson.getString(game, "name"),
+                    CwtJson.getString(game, "sort_name"),
+                    CwtJson.getString(game, "source"),
+                    CwtJson.getBoolean(game, "installed"),
+                    CwtJson.getBoolean(game, "favorite"),
+                    CwtJson.getLong(game, "playtime_ms"),
+                    CwtJson.getLong(game, "last_played_ms"),
+                    CwtJson.getBoolean(game, "has_cover")));
+        }
+        return new CwtLibraryResult(CwtJson.getString(json, "etag"), false, games, text);
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<CwtMonitor> parseMonitors(Map<String, Object> json) {
+        List<CwtMonitor> monitors = new ArrayList<>();
+        for (Object item : CwtJson.getList(json, "monitors")) {
+            if (!(item instanceof Map)) {
+                continue;
+            }
+            Map<String, Object> monitor = (Map<String, Object>)item;
+            String id = CwtJson.getString(monitor, "id");
+            if (id.isEmpty()) {
+                continue;
+            }
+            monitors.add(new CwtMonitor(id,
+                    (int)CwtJson.getLong(monitor, "number"),
+                    CwtJson.getString(monitor, "name"),
+                    (int)CwtJson.getLong(monitor, "width"),
+                    (int)CwtJson.getLong(monitor, "height"),
+                    (int)CwtJson.getLong(monitor, "hz"),
+                    CwtJson.getBoolean(monitor, "primary")));
+        }
+        return monitors;
     }
 
     static LiveState parseLive(Map<String, Object> json) {
@@ -264,21 +391,32 @@ public final class CwtLinkClient {
     }
 
     private Map<String, Object> execute(Request.Builder request) throws IOException {
-        try (Response response = http.newCall(request.build()).execute()) {
-            ResponseBody body = response.body();
-            if (body.source().request(MAX_RESPONSE_BYTES + 1)) {
-                throw new CwtException(ERROR_BAD_RESPONSE, "");
-            }
-
-            String text = body.string();
-            if (!response.isSuccessful()) {
-                throw parseError(response.code(), text);
-            }
+        try (Response response = send(request)) {
             try {
-                return CwtJson.parseObject(text);
+                return CwtJson.parseObject(readText(response, MAX_RESPONSE_BYTES));
             } catch (IllegalArgumentException e) {
                 throw new CwtException(ERROR_BAD_RESPONSE, "");
             }
+        }
+    }
+
+    /** Returns the body of a successful response, or throws the error sent by the PC. */
+    private static String readText(Response response, int maxBytes) throws IOException {
+        ResponseBody body = response.body();
+        if (body.source().request(maxBytes + 1L)) {
+            throw new CwtException(ERROR_BAD_RESPONSE, "");
+        }
+
+        String text = body.string();
+        if (!response.isSuccessful()) {
+            throw parseError(response.code(), text);
+        }
+        return text;
+    }
+
+    private Response send(Request.Builder request) throws IOException {
+        try {
+            return http.newCall(request.build()).execute();
         } catch (IOException e) {
             for (Throwable cause = e; cause != null; cause = cause.getCause()) {
                 if (cause instanceof FingerprintMismatchException) {
@@ -322,6 +460,7 @@ public final class CwtLinkClient {
                     .connectTimeout(4, TimeUnit.SECONDS)
                     .readTimeout(12, TimeUnit.SECONDS)
                     .writeTimeout(12, TimeUnit.SECONDS)
+                    .connectionPool(new ConnectionPool(3, KEEP_ALIVE_MS, TimeUnit.MILLISECONDS))
                     .retryOnConnectionFailure(false)
                     .build();
         } catch (GeneralSecurityException e) {

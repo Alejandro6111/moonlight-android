@@ -29,6 +29,16 @@ public final class CwtLinkStore {
         return !prefs.getString("credential", "").isEmpty();
     }
 
+    String getHost() {
+        return prefs.getString("host", "");
+    }
+
+    /** Identifies the linked PC in names of cache files. */
+    String getLinkKey() {
+        String fingerprint = prefs.getString("spki_fingerprint", "");
+        return fingerprint.substring(0, Math.min(16, fingerprint.length()));
+    }
+
     public String getPcName() {
         return prefs.getString("pc_name", "");
     }

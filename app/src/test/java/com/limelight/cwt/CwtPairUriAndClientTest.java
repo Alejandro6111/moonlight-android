@@ -11,6 +11,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.ArrayList;
@@ -253,12 +254,12 @@ public class CwtPairUriAndClientTest {
         assertFalse(result.isCompleted());
     }
 
-    private static void assertHeader(String request, String header) {
+    static void assertHeader(String request, String header) {
         assertTrue(request, request.contains("\r\n" + header + "\r\n"));
     }
 
     /** HTTPS server with a self-signed EC P-256 certificate, like the one in cwt-link.exe. */
-    private static final class FakePc implements AutoCloseable {
+    static final class FakePc implements AutoCloseable {
         final List<String> requests = Collections.synchronizedList(new ArrayList<>());
         final String fingerprint;
         private final Queue<byte[]> responses = new ArrayDeque<>();
@@ -293,11 +294,16 @@ public class CwtPairUriAndClientTest {
         }
 
         void respond(int code, String body) {
-            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-            String response = "HTTP/1.1 " + code + " X\r\nContent-Type: application/json\r\nConnection: close\r\n" +
-                    "Content-Length: " + bytes.length + "\r\n\r\n" + body;
+            respond(code, "application/json", body.getBytes(StandardCharsets.UTF_8));
+        }
+
+        void respond(int code, String contentType, byte[] body) {
+            byte[] headers = ("HTTP/1.1 " + code + " X\r\nContent-Type: " + contentType + "\r\nConnection: close\r\n" +
+                    "Content-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+            byte[] response = Arrays.copyOf(headers, headers.length + body.length);
+            System.arraycopy(body, 0, response, headers.length, body.length);
             synchronized (responses) {
-                responses.add(response.getBytes(StandardCharsets.UTF_8));
+                responses.add(response);
             }
         }
 

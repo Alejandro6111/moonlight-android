@@ -4,9 +4,12 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
+import com.limelight.cwt.CwtGame;
+import com.limelight.cwt.CwtLibrary;
 import com.limelight.grid.AppGridAdapter;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
@@ -23,6 +26,7 @@ import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -64,12 +68,23 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private boolean showHiddenApps;
     private HashSet<Integer> hiddenAppIds = new HashSet<>();
 
+    // Null if this PC isn't linked with Centro Windows Total
+    private CwtLibrary cwtLibrary;
+    private long runningCwtGameId;
+    private boolean cwtLaunchInProgress;
+    private AppObject contextMenuCwtGame;
+    private AlertDialog closeCwtGameDialog;
+
     private final static int START_OR_RESUME_ID = 1;
     private final static int QUIT_ID = 2;
     private final static int START_WITH_QUIT = 4;
     private final static int VIEW_DETAILS_ID = 5;
     private final static int CREATE_SHORTCUT_ID = 6;
     private final static int HIDE_APP_ID = 7;
+    private final static int CWT_PLAY_ID = 8;
+    private final static int CWT_RESUME_ID = 9;
+    private final static int CWT_CLOSE_ID = 10;
+    private final static int CWT_DETAILS_ID = 11;
 
     public final static String HIDDEN_APPS_PREF_FILENAME = "HiddenApps";
 
@@ -135,6 +150,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                             if (isFinishing() || isChangingConfigurations()) {
                                 return;
                             }
+
+                            startCwtLibrary();
 
                             // Despite my best efforts to catch all conditions that could
                             // cause the activity to be destroyed when we try to commit
@@ -364,6 +381,14 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
 
+        if (closeCwtGameDialog != null) {
+            closeCwtGameDialog.dismiss();
+        }
+        if (cwtLibrary != null) {
+            cwtLibrary.destroy();
+            cwtLibrary = null;
+        }
+
         if (managerBinder != null) {
             unbindService(serviceConnection);
         }
@@ -378,6 +403,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         inForeground = true;
         startComputerUpdates();
+
+        if (cwtLibrary != null) {
+            cwtLibrary.refresh();
+        }
     }
 
     @Override
@@ -394,6 +423,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         AdapterContextMenuInfo info = (AdapterContextMenuInfo) menuInfo;
         AppObject selectedApp = (AppObject) appGridAdapter.getItem(info.position);
+
+        contextMenuCwtGame = selectedApp.isCwtGame() ? selectedApp : null;
+        if (selectedApp.isCwtGame()) {
+            createCwtContextMenu(menu, selectedApp);
+            return;
+        }
 
         menu.setHeaderTitle(selectedApp.app.getAppName());
 
@@ -437,6 +472,11 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
     @Override
     public boolean onContextItemSelected(MenuItem item) {
+        if (contextMenuCwtGame != null) {
+            // The library may have been refreshed since the menu was opened, so don't use the position
+            return onCwtContextItemSelected(item, contextMenuCwtGame);
+        }
+
         AdapterContextMenuInfo info = (AdapterContextMenuInfo) item.getMenuInfo();
         final AppObject app = (AppObject) appGridAdapter.getItem(info.position);
         switch (item.getItemId()) {
@@ -508,6 +548,174 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         }
     }
 
+    private void startCwtLibrary() {
+        if (isDestroyed()) {
+            return;
+        }
+        if (cwtLibrary != null) {
+            cwtLibrary.destroy();
+        }
+
+        cwtLibrary = CwtLibrary.create(this, computer, new CwtLibrary.Listener() {
+            @Override
+            public void onGamesChanged(List<CwtGame> games) {
+                appGridAdapter.setCwtGames(games, runningCwtGameId);
+            }
+
+            @Override
+            public void onRunningGameChanged(long gameId) {
+                runningCwtGameId = gameId;
+                appGridAdapter.setRunningCwtGame(gameId);
+            }
+
+            @Override
+            public void onLibraryForbidden() {
+                Toast.makeText(AppView.this, R.string.cwt_library_forbidden, Toast.LENGTH_LONG).show();
+            }
+        });
+        if (cwtLibrary != null) {
+            appGridAdapter.setCwtCoverLoader(cwtLibrary.getCoverLoader());
+            if (inForeground) {
+                cwtLibrary.refresh();
+            }
+        }
+    }
+
+    private void createCwtContextMenu(ContextMenu menu, AppObject game) {
+        menu.setHeaderTitle(game.cwtGame.name);
+        if (game.isRunning) {
+            menu.add(Menu.NONE, CWT_RESUME_ID, 1, R.string.cwt_resume);
+            menu.add(Menu.NONE, CWT_CLOSE_ID, 2, R.string.cwt_close_game);
+        }
+        else {
+            menu.add(Menu.NONE, CWT_PLAY_ID, 1, R.string.cwt_play);
+        }
+        menu.add(Menu.NONE, CWT_DETAILS_ID, 3, R.string.title_details);
+    }
+
+    private boolean onCwtContextItemSelected(MenuItem item, AppObject game) {
+        switch (item.getItemId()) {
+            case CWT_PLAY_ID:
+                playCwtGame(game);
+                return true;
+
+            case CWT_RESUME_ID:
+                streamDesktop(new DesktopAction() {
+                    @Override
+                    public void run(NvApp desktopApp) {
+                        ServerHelper.doStart(AppView.this, desktopApp, computer, managerBinder);
+                    }
+                });
+                return true;
+
+            case CWT_CLOSE_ID:
+                confirmCloseCwtGame(game.cwtGame);
+                return true;
+
+            case CWT_DETAILS_ID:
+                Dialog.displayDialog(this, getResources().getString(R.string.title_details),
+                        getString(R.string.cwt_game_details, game.cwtGame.name, game.cwtGame.source,
+                                String.format(Locale.getDefault(), "%.1f", game.cwtGame.playtimeMs / 3600000.0)),
+                        false);
+                return true;
+
+            default:
+                return super.onContextItemSelected(item);
+        }
+    }
+
+    private void playCwtGame(final AppObject game) {
+        if (cwtLaunchInProgress) {
+            return;
+        }
+
+        streamDesktop(new DesktopAction() {
+            @Override
+            public void run(final NvApp desktopApp) {
+                // The confirmation dialog may have been shown twice
+                if (cwtLaunchInProgress || cwtLibrary == null) {
+                    return;
+                }
+
+                cwtLaunchInProgress = true;
+                Toast.makeText(AppView.this, getString(R.string.cwt_opening, game.cwtGame.name),
+                        Toast.LENGTH_SHORT).show();
+                cwtLibrary.launch(game.cwtGame, game.isRunning, new CwtLibrary.CommandListener() {
+                    @Override
+                    public void onFinished(String error) {
+                        cwtLaunchInProgress = false;
+                        if (error != null) {
+                            Toast.makeText(AppView.this, error, Toast.LENGTH_LONG).show();
+                        }
+                        else if (inForeground && !isFinishing() && managerBinder != null) {
+                            // Otherwise the user left while the PC was answering
+                            ServerHelper.doStart(AppView.this, desktopApp, computer, managerBinder);
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    private interface DesktopAction {
+        void run(NvApp desktopApp);
+    }
+
+    /** Runs the action if the desktop can be streamed, asking first if that quits another app. */
+    private void streamDesktop(final DesktopAction action) {
+        NvApp desktopApp = null;
+        for (AppObject app : appGridAdapter.getSunshineApps()) {
+            if (app.app.getAppName().equalsIgnoreCase("Desktop")) {
+                desktopApp = app.app;
+                break;
+            }
+            else if (desktopApp == null) {
+                desktopApp = app.app;
+            }
+        }
+        if (desktopApp == null) {
+            Toast.makeText(this, R.string.cwt_no_sunshine_apps, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (managerBinder == null || computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
+            // Don't launch a game that can't be streamed
+            Toast.makeText(this, R.string.pair_pc_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (lastRunningAppId != 0 && lastRunningAppId != desktopApp.getAppId()) {
+            final NvApp finalDesktopApp = desktopApp;
+            UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
+                @Override
+                public void run() {
+                    action.run(finalDesktopApp);
+                }
+            }, null);
+        }
+        else {
+            action.run(desktopApp);
+        }
+    }
+
+    private void confirmCloseCwtGame(final CwtGame game) {
+        closeCwtGameDialog = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.cwt_close_title, game.name))
+                .setMessage(R.string.cwt_close_game_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.cwt_close_game, (dialog, which) -> {
+                    if (cwtLibrary == null) {
+                        return;
+                    }
+                    Toast.makeText(this, R.string.cwt_closing, Toast.LENGTH_SHORT).show();
+                    cwtLibrary.closeGame(game, error -> {
+                        if (error != null) {
+                            Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                })
+                .show();
+    }
+
     private void updateUiWithServerinfo(final ComputerDetails details) {
         AppView.this.runOnUiThread(new Runnable() {
             @Override
@@ -517,6 +725,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                     // Look through our current app list to tag the running app
                 for (int i = 0; i < appGridAdapter.getCount(); i++) {
                     AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
+                    if (existingApp.isCwtGame()) {
+                        continue;
+                    }
 
                     // There can only be one or zero apps running.
                     if (existingApp.isRunning &&
@@ -559,6 +770,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                     // Try to update an existing app in the list first
                     for (int i = 0; i < appGridAdapter.getCount(); i++) {
                         AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
+                        if (existingApp.isCwtGame()) {
+                            continue;
+                        }
                         if (existingApp.app.getAppId() == app.getAppId()) {
                             // Found the app; update its properties
                             if (!existingApp.app.getAppName().equals(app.getAppName())) {
@@ -589,6 +803,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 while (i < appGridAdapter.getCount()) {
                     boolean foundExistingApp = false;
                     AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
+                    if (existingApp.isCwtGame()) {
+                        i++;
+                        continue;
+                    }
 
                     // Check if this app is in the latest list
                     for (NvApp app : appList) {
@@ -634,6 +852,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
                                     long id) {
                 AppObject app = (AppObject) appGridAdapter.getItem(pos);
+                if (app.isCwtGame()) {
+                    playCwtGame(app);
+                    return;
+                }
 
                 // Only open the context menu if something is running, otherwise start it
                 if (lastRunningAppId != 0) {
@@ -648,8 +870,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         listView.requestFocus();
     }
 
+    /** Tile of the grid: either an app from Sunshine or a game from Centro Windows Total. */
     public static class AppObject {
+        /** Null for a CWT game. */
         public final NvApp app;
+        /** Null for a Sunshine app. */
+        public final CwtGame cwtGame;
         public boolean isRunning;
         public boolean isHidden;
 
@@ -658,11 +884,24 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 throw new IllegalArgumentException("app must not be null");
             }
             this.app = app;
+            this.cwtGame = null;
+        }
+
+        public AppObject(CwtGame cwtGame) {
+            if (cwtGame == null) {
+                throw new IllegalArgumentException("cwtGame must not be null");
+            }
+            this.app = null;
+            this.cwtGame = cwtGame;
+        }
+
+        public boolean isCwtGame() {
+            return cwtGame != null;
         }
 
         @Override
         public String toString() {
-            return app.getAppName();
+            return isCwtGame() ? cwtGame.name : app.getAppName();
         }
     }
 }
