@@ -29,6 +29,10 @@
     <string name="cwt_not_linked">Vincula Centro Windows Total en Ajustes para usar este botón</string>
 
     <!-- Library in the app grid -->
+    <string name="cwt_library_title">Biblioteca CWT</string>
+    <string name="cwt_library_back">Volver a las aplicaciones del PC</string>
+    <string name="cwt_library_loading">Cargando biblioteca…</string>
+    <string name="cwt_library_empty">No hay juegos en la biblioteca</string>
     <string name="cwt_play">Jugar</string>
     <string name="cwt_resume">Reanudar</string>
     <string name="cwt_opening">Abriendo %1$s…</string>

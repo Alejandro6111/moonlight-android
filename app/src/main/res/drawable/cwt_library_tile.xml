@@ -1,0 +1,33 @@
+<!-- Tile that opens the library. The name goes over the lower half, so the emblem stays above it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="150dp"
+    android:height="200dp"
+    android:viewportWidth="150"
+    android:viewportHeight="200">
+    <path android:pathData="M0,0h150v200h-150z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endColor="#0B161C"
+                android:endX="110"
+                android:endY="200"
+                android:startColor="#1F4654"
+                android:startX="40"
+                android:startY="0"
+                android:type="linear" />
+        </aapt:attr>
+    </path>
+    <!-- Three covers and a play button -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,44h16a4,4 0,0 1,4 4v16a4,4 0,0 1,-4 4h-16a4,4 0,0 1,-4 -4v-16a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M81,44h16a4,4 0,0 1,4 4v16a4,4 0,0 1,-4 4h-16a4,4 0,0 1,-4 -4v-16a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53,72h16a4,4 0,0 1,4 4v16a4,4 0,0 1,-4 4h-16a4,4 0,0 1,-4 -4v-16a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M80,72l21,12l-21,12z" />
+</vector>

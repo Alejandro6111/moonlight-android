@@ -30,6 +30,11 @@
     <string name="cwt_not_linked">Link with Centro Windows Total in Settings to use this button</string>
 
     <!-- Library in the app grid -->
+    <string name="cwt_tile_label" translatable="false">CWT</string>
+    <string name="cwt_library_title">CWT Library</string>
+    <string name="cwt_library_back">Back to the apps of the PC</string>
+    <string name="cwt_library_loading">Loading library…</string>
+    <string name="cwt_library_empty">There are no games in the library</string>
     <string name="cwt_play">Play</string>
     <string name="cwt_resume">Resume</string>
     <string name="cwt_opening">Opening %1$s…</string>

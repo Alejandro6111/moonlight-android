@@ -423,6 +423,14 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     }
 
     @Override
+    // NOTE: This will NOT be called on Android 13+, where CwtLibraryFilterBar registers its own callback
+    public void onBackPressed() {
+        if (!libraryFilterBar.closeLibrary()) {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
 
@@ -438,6 +446,9 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         AppObject selectedApp = (AppObject) appGridAdapter.getItem(info.position);
 
         contextMenuApp = selectedApp;
+        if (selectedApp.isCwtLibraryTile()) {
+            return;
+        }
         if (selectedApp.isCwtGame()) {
             createCwtContextMenu(menu, selectedApp);
             return;
@@ -582,6 +593,11 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             public void onRunningGameChanged(long gameId) {
                 runningCwtGameId = gameId;
                 appGridAdapter.setRunningCwtGame(gameId);
+            }
+
+            @Override
+            public void onRefreshFinished() {
+                libraryFilterBar.onLibraryLoaded();
             }
 
             @Override
@@ -864,6 +880,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
                                     long id) {
                 AppObject app = (AppObject) appGridAdapter.getItem(pos);
+                if (app.isCwtLibraryTile()) {
+                    libraryFilterBar.openLibrary();
+                    return;
+                }
                 if (app.isCwtGame()) {
                     playCwtGame(app);
                     return;
@@ -882,14 +902,26 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         libraryFilterBar.setListView(listView);
     }
 
-    /** Tile of the grid: either an app from Sunshine or a game from Centro Windows Total. */
+    /**
+     * Tile of the grid: an app from Sunshine, a game from Centro Windows Total or the tile that
+     * opens the library with those games.
+     */
     public static class AppObject {
-        /** Null for a CWT game. */
+        /** Only for a Sunshine app, null otherwise. */
         public final NvApp app;
-        /** Null for a Sunshine app. */
+        /** Only for a CWT game, null otherwise. */
         public final CwtGame cwtGame;
         public boolean isRunning;
         public boolean isHidden;
+
+        private AppObject() {
+            this.app = null;
+            this.cwtGame = null;
+        }
+
+        public static AppObject createCwtLibraryTile() {
+            return new AppObject();
+        }
 
         public AppObject(NvApp app) {
             if (app == null) {
@@ -911,8 +943,15 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
             return cwtGame != null;
         }
 
+        public boolean isCwtLibraryTile() {
+            return app == null && cwtGame == null;
+        }
+
         @Override
         public String toString() {
+            if (isCwtLibraryTile()) {
+                return "CWT";
+            }
             return isCwtGame() ? cwtGame.name : app.getAppName();
         }
     }

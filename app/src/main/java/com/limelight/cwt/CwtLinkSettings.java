@@ -21,6 +21,7 @@ public final class CwtLinkSettings {
     private final Activity activity;
     private final Preference preference;
     private final CwtLinkStore store;
+    private final CwtBitrateGuard bitrateGuard;
 
     private AlertDialog dialog;
     private AtomicBoolean pairingCancelled;
@@ -29,6 +30,7 @@ public final class CwtLinkSettings {
         this.activity = activity;
         this.preference = preference;
         this.store = new CwtLinkStore(activity);
+        this.bitrateGuard = new CwtBitrateGuard(activity, preference.getPreferenceManager());
 
         preference.setOnPreferenceClickListener(clicked -> {
             if (store.isLinked()) {
@@ -44,6 +46,7 @@ public final class CwtLinkSettings {
 
     /** Must be called when the settings are destroyed. */
     public void destroy() {
+        bitrateGuard.destroy();
         cancelPairing();
         if (dialog != null) {
             dialog.dismiss();

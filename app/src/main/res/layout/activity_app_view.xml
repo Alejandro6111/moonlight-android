@@ -5,7 +5,8 @@
     android:orientation="vertical"
     tools:context=".AppView" >
 
-    <!-- Everything here is managed by CwtLibraryFilterBar, except the name of the PC -->
+    <!-- Everything here is managed by CwtLibraryFilterBar, which hides it all except the name of the PC
+         until the library is opened -->
     <LinearLayout
         android:id="@+id/cwtFilterBar"
         android:layout_width="match_parent"
@@ -23,15 +24,30 @@
             android:paddingRight="12dp"
             android:paddingBottom="4dp">
 
+            <ImageView
+                android:id="@+id/cwtBackButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="4dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/cwt_library_back"
+                android:focusable="true"
+                android:scaleType="center"
+                android:src="@drawable/ic_cwt_back"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
             <TextView
                 android:id="@+id/appListText"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
                 android:preferKeepClear="true"
-                android:singleLine="true"
-                android:textSize="22sp"/>
+                android:textSize="28sp"/>
 
             <TextView
                 android:id="@+id/cwtGameCount"
@@ -53,7 +69,9 @@
                 android:contentDescription="@string/cwt_search"
                 android:scaleType="center"
                 android:src="@drawable/ic_cwt_search"
-                android:tint="@color/cwt_icon" />
+                android:tint="@color/cwt_icon"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
             <TextView
                 android:id="@+id/cwtSortButton"
@@ -61,6 +79,8 @@
                 android:layout_marginStart="8dp"
                 android:drawableStart="@drawable/ic_cwt_sort"
                 android:drawablePadding="6dp"
+                android:visibility="gone"
+                tools:visibility="visible"
                 tools:text="@string/cwt_sort_favorites" />
         </LinearLayout>
 
@@ -187,11 +207,12 @@
             android:visibility="gone">
 
             <TextView
+                android:id="@+id/cwtEmptyStateText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
                 android:gravity="center"
-                android:text="@string/cwt_no_matching_games"
+                tools:text="@string/cwt_no_matching_games"
                 android:textColor="@color/cwt_muted"
                 android:textSize="16sp" />
 

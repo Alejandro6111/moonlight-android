@@ -32,6 +32,9 @@ public final class CwtLibrary {
         /** @param gameId 0 if no game is running */
         void onRunningGameChanged(long gameId);
 
+        /** Called after each request to the PC, even if it failed. */
+        void onRefreshFinished();
+
         /** Called at most once. */
         void onLibraryForbidden();
     }
@@ -201,6 +204,7 @@ public final class CwtLibrary {
             // Expected if the PC is off or on another network. The grid works without CWT.
             LimeLog.info("Unable to refresh the CWT library: " + e);
         }
+        post(listener::onRefreshFinished);
     }
 
     private void refreshRunningGame() throws IOException {

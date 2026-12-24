@@ -9,6 +9,7 @@ import android.os.Build;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.DisplayCutout;
+import android.view.Gravity;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AbsListView;
@@ -25,13 +26,21 @@ import com.limelight.grid.AppGridAdapter;
 import java.util.List;
 
 /**
- * Search, order and filters above the app grid. It owns the current filter and applies it to the
+ * Header of the app grid: the name of the PC or, while the library is open, its search, order and
+ * filters. It owns the current filter and whether the library is open, and applies both to the
  * adapter. All methods must be called on the main thread.
  */
 public final class CwtLibraryFilterBar {
+    // The name of the PC has the size of the original header
+    private static final int PC_NAME_SP = 28;
+    private static final int LIBRARY_TITLE_SP = 16;
+
     private final Activity activity;
     private final CwtLinkStore store;
 
+    private final View backButton;
+    private final TextView titleText;
+    private final CharSequence pcName;
     private final TextView countText;
     private final View searchButton;
     private final TextView sortButton;
@@ -45,6 +54,8 @@ public final class CwtLibraryFilterBar {
     private final TextView ratingChip;
     private final View clearChip;
     private final View emptyState;
+    private final TextView emptyStateText;
+    private final View emptyStateClear;
 
     private final DataSetObserver adapterObserver = new DataSetObserver() {
         @Override
@@ -54,6 +65,10 @@ public final class CwtLibraryFilterBar {
     };
 
     private CwtLibraryFilter filter;
+    private boolean libraryOpen;
+    private boolean libraryLoaded;
+    // Null while the library is closed, and always before Android 13
+    private CwtBackCallback backCallback;
     // Null until the PC is known
     private AppGridAdapter adapter;
     // Null until the grid is shown
@@ -62,12 +77,15 @@ public final class CwtLibraryFilterBar {
     private boolean focusGridWhenFilled;
     private AlertDialog dialog;
 
-    /** The layout of the activity must be already set. */
+    /** The layout of the activity must be already set, with the name of the PC as its title. */
     public CwtLibraryFilterBar(Activity activity) {
         this.activity = activity;
         store = new CwtLinkStore(activity);
         filter = store.loadLibraryFilter();
 
+        backButton = activity.findViewById(R.id.cwtBackButton);
+        titleText = activity.findViewById(R.id.appListText);
+        pcName = titleText.getText();
         countText = activity.findViewById(R.id.cwtGameCount);
         searchButton = activity.findViewById(R.id.cwtSearchButton);
         sortButton = activity.findViewById(R.id.cwtSortButton);
@@ -81,7 +99,10 @@ public final class CwtLibraryFilterBar {
         ratingChip = activity.findViewById(R.id.cwtFilterRating);
         clearChip = activity.findViewById(R.id.cwtFilterClear);
         emptyState = activity.findViewById(R.id.cwtEmptyState);
+        emptyStateText = activity.findViewById(R.id.cwtEmptyStateText);
+        emptyStateClear = activity.findViewById(R.id.cwtEmptyStateClear);
 
+        backButton.setOnClickListener(view -> closeLibrary());
         searchButton.setOnClickListener(view -> setSearchOpen(searchRow.getVisibility() != View.VISIBLE));
         activity.findViewById(R.id.cwtSearchClear).setOnClickListener(view -> {
             if (searchText.length() > 0) {
@@ -118,13 +139,13 @@ public final class CwtLibraryFilterBar {
         storeChip.setOnClickListener(view -> showStoreDialog());
         ratingChip.setOnClickListener(view -> showRatingDialog());
         clearChip.setOnClickListener(view -> clearFilters());
-        activity.findViewById(R.id.cwtEmptyStateClear).setOnClickListener(view -> clearFilters());
+        emptyStateClear.setOnClickListener(view -> clearFilters());
 
         avoidDisplayCutout(activity.findViewById(R.id.cwtFilterBar));
         updateViews();
     }
 
-    /** Applies the filter to the adapter, now and each time it changes. */
+    /** Applies the filter and the open view to the adapter, now and each time they change. */
     public void setAdapter(AppGridAdapter adapter) {
         if (this.adapter != null) {
             this.adapter.unregisterDataSetObserver(adapterObserver);
@@ -132,6 +153,7 @@ public final class CwtLibraryFilterBar {
         this.adapter = adapter;
         adapter.registerDataSetObserver(adapterObserver);
         adapter.setLibraryFilter(filter);
+        adapter.setCwtLibraryOpen(libraryOpen);
     }
 
     /** Must be called each time the grid is created, with its adapter already set. */
@@ -143,13 +165,73 @@ public final class CwtLibraryFilterBar {
         }
     }
 
+    /** Must be called when the PC has answered, or failed to, at least once. */
+    public void onLibraryLoaded() {
+        libraryLoaded = true;
+        updateViews();
+    }
+
+    /** Shows only the CWT games, with their search, order and filters. */
+    public void openLibrary() {
+        if (libraryOpen) {
+            return;
+        }
+        backCallback = CwtBackCallback.register(activity, this::closeLibrary);
+        setLibraryOpen(true);
+    }
+
+    /**
+     * Shows the apps from Sunshine again.
+     *
+     * @return false if the library wasn't open
+     */
+    public boolean closeLibrary() {
+        if (!libraryOpen) {
+            return false;
+        }
+        unregisterBackCallback();
+        hideKeyboard();
+        searchRow.setVisibility(View.GONE);
+        // This also removes the search from the filter
+        searchText.setText("");
+        setLibraryOpen(false);
+        return true;
+    }
+
     public void destroy() {
+        unregisterBackCallback();
         if (dialog != null) {
             dialog.dismiss();
         }
         if (adapter != null) {
             adapter.unregisterDataSetObserver(adapterObserver);
             adapter = null;
+        }
+    }
+
+    private void setLibraryOpen(boolean open) {
+        libraryOpen = open;
+        if (adapter != null) {
+            // This updates the views too
+            adapter.setCwtLibraryOpen(open);
+        }
+        else {
+            updateViews();
+        }
+
+        if (listView != null) {
+            listView.setSelection(0);
+            focusGridWhenFilled = !listView.requestFocus() && listView.getCount() == 0;
+            if (focusGridWhenFilled) {
+                backButton.requestFocus();
+            }
+        }
+    }
+
+    private void unregisterBackCallback() {
+        if (backCallback != null) {
+            backCallback.unregister();
+            backCallback = null;
         }
     }
 
@@ -188,10 +270,16 @@ public final class CwtLibraryFilterBar {
     // ---- Views ----
 
     private void updateViews() {
+        updateTitle();
+        int libraryVisibility = libraryOpen ? View.VISIBLE : View.GONE;
+        backButton.setVisibility(libraryVisibility);
+        searchButton.setVisibility(libraryVisibility);
+        sortButton.setVisibility(libraryVisibility);
+
         int gameCount = adapter != null ? adapter.getTotalCwtGameCount() : 0;
         int visibleGameCount = adapter != null ? adapter.getVisibleCwtGameCount() : 0;
 
-        countText.setVisibility(gameCount > 0 ? View.VISIBLE : View.GONE);
+        countText.setVisibility(libraryOpen && gameCount > 0 ? View.VISIBLE : View.GONE);
         countText.setText(filter.hasActiveFilters() ?
                 activity.getString(R.string.cwt_game_count_filtered, visibleGameCount, gameCount) :
                 activity.getString(R.string.cwt_game_count, gameCount));
@@ -201,18 +289,51 @@ public final class CwtLibraryFilterBar {
         sortButton.setText(sortLabel);
         sortButton.setContentDescription(activity.getString(R.string.cwt_sort_description, sortLabel));
 
-        chips.setVisibility(gameCount > 0 ? View.VISIBLE : View.GONE);
-        if (gameCount > 0) {
+        chips.setVisibility(libraryOpen && gameCount > 0 ? View.VISIBLE : View.GONE);
+        if (libraryOpen && gameCount > 0) {
             updateChips(adapter.getCwtGames());
         }
 
-        CwtLibraryFilter effectiveFilter = gameCount > 0 ? filter : filter.withoutCwtOnlyFilters();
-        boolean empty = adapter != null && adapter.getCount() == 0 && effectiveFilter.hasActiveFilters();
-        emptyState.setVisibility(empty ? View.VISIBLE : View.GONE);
+        updateEmptyState(CwtGridContent.getEmptyState(libraryOpen, libraryLoaded, gameCount, visibleGameCount));
 
         if (focusGridWhenFilled && adapter != null && adapter.getCount() > 0) {
             focusGridWhenFilled = false;
-            focusGrid();
+            // Don't interrupt a search started while the library was loading
+            if (!searchText.hasFocus()) {
+                focusGrid();
+            }
+        }
+    }
+
+    private void updateTitle() {
+        if (libraryOpen) {
+            // It shares the row with the buttons, so on a narrow screen it needs two lines
+            titleText.setText(R.string.cwt_library_title);
+            titleText.setTextSize(LIBRARY_TITLE_SP);
+            titleText.setMaxLines(2);
+            titleText.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        }
+        else {
+            titleText.setText(pcName);
+            titleText.setTextSize(PC_NAME_SP);
+            titleText.setMaxLines(1);
+            titleText.setGravity(Gravity.CENTER);
+        }
+    }
+
+    private void updateEmptyState(CwtGridContent.EmptyState state) {
+        emptyState.setVisibility(state != CwtGridContent.EmptyState.NONE ? View.VISIBLE : View.GONE);
+        emptyStateClear.setVisibility(state == CwtGridContent.EmptyState.NO_MATCHES ? View.VISIBLE : View.GONE);
+        switch (state) {
+            case LOADING:
+                emptyStateText.setText(R.string.cwt_library_loading);
+                break;
+            case NO_GAMES:
+                emptyStateText.setText(R.string.cwt_library_empty);
+                break;
+            case NO_MATCHES:
+                emptyStateText.setText(R.string.cwt_no_matching_games);
+                break;
         }
     }
 
