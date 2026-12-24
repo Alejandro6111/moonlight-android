@@ -236,6 +236,19 @@ public final class CwtLinkClient {
         return postCommand(commandJson(UUID.randomUUID().toString(), kind, gameId, System.currentTimeMillis()));
     }
 
+    /**
+     * Adds the lines of a finished streaming session to the PC's logs.
+     *
+     * @param text lines separated by \n
+     * @return false if the PC rejected them, for example because its version is too old
+     */
+    public boolean uploadMoonlightLog(String text) throws IOException {
+        try (Response response = send(request("moonlight", "log")
+                .post(RequestBody.create(moonlightLogJson(text), JSON)))) {
+            return response.isSuccessful();
+        }
+    }
+
     private CommandResult postCommand(String json) {
         try {
             return parseCommandResult(execute(request("commands").post(RequestBody.create(json, JSON))));
@@ -294,6 +307,12 @@ public final class CwtLinkClient {
         json.put("make_primary", makePrimary);
         json.put("button", button);
         json.put("expires_ms", nowMs + COMMAND_LIFETIME_MS);
+        return CwtJson.write(json);
+    }
+
+    static String moonlightLogJson(String text) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("text", text);
         return CwtJson.write(json);
     }
 

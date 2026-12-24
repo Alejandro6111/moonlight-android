@@ -20,7 +20,9 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -32,9 +34,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * Public methods are thread-safe and only enqueue: formatting and I/O happen on a single thread
  * with background priority. If that thread ever falls behind, lines are dropped instead of waiting.
+ * Nothing is sent over the network until the session finishes.
  */
 public final class CwtMetricsLogger {
     private static final int QUEUE_LIMIT = 32;
+    // 4 hours. As JSON it stays below the 64 KB that the PC accepts.
+    static final int MAX_SESSION_LINES = 240;
 
     /** The Android side, replaced by the unit tests. */
     interface Platform {
@@ -42,6 +47,8 @@ public final class CwtMetricsLogger {
         /** May be null if the storage is unavailable. */
         File getLogDirectory();
         void export(File log) throws IOException;
+        /** Does nothing if there's no linked PC. */
+        void uploadToPc(String text) throws IOException;
     }
 
     private interface Task {
@@ -59,6 +66,7 @@ public final class CwtMetricsLogger {
 
     // Only touched on the background thread
     private final Set<File> sessionFiles = new LinkedHashSet<>();
+    private final List<String> sessionLines = new ArrayList<>();
     private int targetFps;
 
     public CwtMetricsLogger(Context context, String appName, int bitrateKbps, boolean hostAudio) {
@@ -118,6 +126,12 @@ public final class CwtMetricsLogger {
                 platform.export(file);
             }
         });
+        // A separate task, so that it and the export can't make each other fail
+        enqueue(() -> {
+            if (!sessionLines.isEmpty()) {
+                platform.uploadToPc(String.join("\n", sessionLines));
+            }
+        });
         // Lets the queued tasks run and then ends the thread. Doesn't wait for it.
         executor.shutdown();
     }
@@ -139,6 +153,11 @@ public final class CwtMetricsLogger {
     }
 
     private void write(long wallTimeMs, String line) throws IOException {
+        if (sessionLines.size() >= MAX_SESSION_LINES) {
+            sessionLines.remove(1); // Keep the start line and the newest ones
+        }
+        sessionLines.add(line);
+
         File directory = platform.getLogDirectory();
         if (directory == null) {
             throw new IOException("Log directory unavailable");
@@ -179,6 +198,21 @@ public final class CwtMetricsLogger {
             // Older versions would need a storage permission
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 exportToDownloads(log);
+            }
+        }
+
+        @Override
+        public void uploadToPc(String text) throws IOException {
+            CwtLinkClient client = new CwtLinkStore(context).createClient();
+            if (client == null) {
+                return;
+            }
+            try {
+                if (!client.uploadMoonlightLog(text)) {
+                    throw new IOException("The PC did not accept the session log");
+                }
+            } finally {
+                client.close();
             }
         }
 

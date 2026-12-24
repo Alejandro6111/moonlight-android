@@ -1,5 +1,6 @@
 package com.limelight.cwt;
 
+import com.limelight.cwt.CwtPairUriAndClientTest.FakePc;
 import com.limelight.nvstream.jni.MoonBridge;
 
 import org.junit.Before;
@@ -11,9 +12,11 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.GregorianCalendar;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -21,6 +24,7 @@ import java.util.concurrent.CountDownLatch;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class CwtMetricsLoggerTest {
@@ -32,6 +36,9 @@ public class CwtMetricsLoggerTest {
 
     private final List<File> exported = new CopyOnWriteArrayList<>();
     private final List<String> threads = new CopyOnWriteArrayList<>();
+    private final List<String> uploaded = new CopyOnWriteArrayList<>();
+    private IOException exportError;
+    private IOException uploadError;
     private File directory;
 
     @Before
@@ -57,8 +64,19 @@ public class CwtMetricsLoggerTest {
             }
 
             @Override
-            public void export(File log) {
+            public void export(File log) throws IOException {
                 exported.add(log);
+                if (exportError != null) {
+                    throw exportError;
+                }
+            }
+
+            @Override
+            public void uploadToPc(String text) throws IOException {
+                uploaded.add(text);
+                if (uploadError != null) {
+                    throw uploadError;
+                }
             }
         }, "Desktop", 60000, false);
     }
@@ -200,9 +218,140 @@ public class CwtMetricsLoggerTest {
         assertTrue(exported.isEmpty());
     }
 
+    // ---- Upload to the PC ----
+
+    private static String kinds(String text) {
+        return text.replaceAll("(?m)^\\S+ INF Moonlight (\\w+):.*$", "$1");
+    }
+
+    private void waitForLines(int count) throws Exception {
+        while (true) {
+            int lines = 0;
+            for (File file : directory.listFiles()) {
+                lines += read(file).size();
+            }
+            if (lines >= count) {
+                return;
+            }
+            Thread.sleep(5);
+        }
+    }
+
+    @Test(timeout = 10000)
+    public void uploadsTheWholeSessionOnceAndOnlyWhenFinished() throws Exception {
+        CwtMetricsLogger logger = newLogger(new CountDownLatch(0));
+        logger.logStart(MoonBridge.VIDEO_FORMAT_H264, 1920, 1080, 60, "decoder");
+        logger.logSummary(stats());
+        logger.logSummary(stats());
+        waitForLines(3);
+        // Nothing may be queued behind the last line either
+        assertFalse(logger.awaitTermination(200));
+        assertTrue(uploaded.isEmpty());
+
+        logger.finishSession(stats());
+        logger.finishSession(stats());
+        assertTrue(logger.awaitTermination(5000));
+        assertEquals(1, uploaded.size());
+        assertEquals("inicio\nresumen\nresumen\nfin", kinds(uploaded.get(0)));
+
+        // The PC gets exactly what was written locally
+        File[] files = directory.listFiles();
+        Arrays.sort(files);
+        List<String> local = new ArrayList<>();
+        for (File file : files) {
+            local.addAll(read(file));
+        }
+        assertEquals(String.join("\n", local), uploaded.get(0));
+    }
+
+    @Test(timeout = 10000)
+    public void uploadAndExportFailIndependently() throws Exception {
+        uploadError = new IOException("PC unreachable");
+        CwtMetricsLogger logger = newLogger(new CountDownLatch(0));
+        logger.logStart(MoonBridge.VIDEO_FORMAT_H264, 1920, 1080, 60, "decoder");
+        logger.finishSession(stats());
+        assertTrue(logger.awaitTermination(5000));
+        assertEquals(1, uploaded.size()); // No retries
+        assertEquals(new HashSet<>(Arrays.asList(directory.listFiles())), new HashSet<>(exported));
+        assertFalse(exported.isEmpty());
+
+        uploaded.clear();
+        uploadError = null;
+        exportError = new IOException("MediaStore rejected it");
+        logger = newLogger(new CountDownLatch(0));
+        logger.logStart(MoonBridge.VIDEO_FORMAT_H264, 1920, 1080, 60, "decoder");
+        logger.finishSession(stats());
+        assertTrue(logger.awaitTermination(5000));
+        assertEquals(1, uploaded.size());
+        assertEquals("inicio\nfin", kinds(uploaded.get(0)));
+    }
+
+    @Test(timeout = 60000)
+    public void longSessionsKeepTheStartAndTheNewestLines() throws Exception {
+        CwtMetricsLogger logger = newLogger(new CountDownLatch(0));
+        logger.logStart(MoonBridge.VIDEO_FORMAT_H264, 1920, 1080, 60, "decoder");
+        int summaries = CwtMetricsLogger.MAX_SESSION_LINES + 10;
+        for (int i = 1; i <= summaries; i++) {
+            CwtMetricsSnapshot s = stats();
+            s.lossEvents = i;
+            logger.logSummary(s);
+            if (i % 20 == 0) {
+                waitForLines(i + 1); // Don't overflow the queue
+            }
+        }
+        waitForLines(summaries + 1);
+        logger.finishSession(stats());
+        assertTrue(logger.awaitTermination(5000));
+
+        String[] lines = uploaded.get(0).split("\n");
+        assertEquals(CwtMetricsLogger.MAX_SESSION_LINES, lines.length);
+        assertEquals("inicio", kinds(lines[0]));
+        assertTrue(lines[1], lines[1].contains("ev=13)"));
+        assertTrue(lines[lines.length - 2].contains("ev=" + summaries + ")"));
+        assertEquals("fin", kinds(lines[lines.length - 1]));
+        assertTrue(CwtLinkClient.moonlightLogJson(uploaded.get(0)).getBytes(StandardCharsets.UTF_8).length < 64 * 1024);
+    }
+
+    @Test
+    public void logJsonEscapesNewlinesAndQuotes() {
+        String text = "app=\"Pokémon\" C:\\x\nfin";
+        String json = CwtLinkClient.moonlightLogJson(text);
+        assertEquals("{\"text\":\"app=\\\"Pokémon\\\" C:\\\\x\\u000afin\"}", json);
+        assertEquals(text, CwtJson.getString(CwtJson.parseObject(json), "text"));
+    }
+
+    @Test(timeout = 20000)
+    public void uploadsTheLogOverTls() throws Exception {
+        CwtLinkClient client;
+        try (FakePc pc = new FakePc()) {
+            client = pc.createClient(pc.fingerprint);
+
+            pc.respond(200, "{\"ok\":true}");
+            assertTrue(client.uploadMoonlightLog("inicio \"ñ\"\nfin"));
+            String request = pc.requests.get(0);
+            assertTrue(request, request.startsWith("POST /v1/moonlight/log HTTP/1.1\r\n"));
+            CwtPairUriAndClientTest.assertHeader(request, "X-CWT-Contract: 1");
+            CwtPairUriAndClientTest.assertHeader(request, "Authorization: Bearer device.cred");
+            CwtPairUriAndClientTest.assertHeader(request, "Content-Type: application/json; charset=utf-8");
+            assertEquals("{\"text\":\"inicio \\\"ñ\\\"\\u000afin\"}",
+                    request.substring(request.indexOf("\r\n\r\n") + 4));
+
+            // A PC without this route, and one that doesn't even answer with JSON
+            pc.respond(404, "{\"error\":{\"code\":\"not_found\",\"message\":\"\"}}");
+            assertFalse(client.uploadMoonlightLog("x"));
+            pc.respond(500, "<html>");
+            assertFalse(client.uploadMoonlightLog("x"));
+            assertEquals(3, pc.requests.size());
+        }
+        // The PC is off
+        assertThrows(IOException.class, () -> client.uploadMoonlightLog("x"));
+        client.close();
+    }
+
     @Test
     public void finishingASessionThatNeverStartedDoesNothing() {
         newLogger(new CountDownLatch(0)).finishSession(stats());
+        assertTrue(uploaded.isEmpty());
         assertEquals(0, directory.list().length);
         assertFalse(threads.contains("CwtMetrics"));
     }
