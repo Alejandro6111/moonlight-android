@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings -->
+    <string name="cwt_title_link">Vincular con Centro Windows Total</string>
+    <string name="cwt_summary_linked">Vinculado a %1$s</string>
+    <string name="cwt_summary_not_linked">Sin vincular — toca para pegar código</string>
+    <string name="cwt_title_floating_buttons">Mostrar botones flotantes (Captura, Clip, Cerrar)</string>
+    <string name="cwt_link_message">En el PC, abre Ajustes → Dispositivos vinculados → Vincular teléfono en Centro Windows Total, copia el código completo y pégalo aquí.</string>
+    <string name="cwt_link">Vincular</string>
+    <string name="cwt_paste">Pegar</string>
+    <string name="cwt_clipboard_empty">El portapapeles está vacío</string>
+    <string name="cwt_pairing">Aprueba este dispositivo en %1$s con los permisos de Actividad, Control de juegos y Capturas…</string>
+    <string name="cwt_unlink">Desvincular</string>
+    <string name="cwt_unlink_message">Los botones flotantes dejarán de funcionar hasta que vuelvas a vincular. Para quitar también este dispositivo del PC, revócalo en Ajustes → Dispositivos vinculados.</string>
+
+    <!-- Floating buttons -->
+    <string name="cwt_capture">Capturar el juego</string>
+    <string name="cwt_clip_start">Grabar clip</string>
+    <string name="cwt_clip_stop">Detener clip</string>
+    <string name="cwt_close_game">Cerrar juego</string>
+    <string name="cwt_capturing">Guardando captura…</string>
+    <string name="cwt_clip_starting">Iniciando clip…</string>
+    <string name="cwt_clip_saving">Guardando clip…</string>
+    <string name="cwt_closing">Cerrando juego…</string>
+    <string name="cwt_done">Listo</string>
+    <string name="cwt_busy">Espera a que termine la acción anterior</string>
+    <string name="cwt_not_linked">Vincula Centro Windows Total en Ajustes para usar este botón</string>
+
+    <!-- Close game dialog -->
+    <string name="cwt_close_title">¿Cerrar %1$s?</string>
+    <string name="cwt_close_title_unknown">¿Cerrar el juego?</string>
+    <string name="cwt_close_message">«Cerrar juego» le pide a su ventana que se cierre. «Terminar en Sunshine» cierra la aplicación que abrió Sunshine y acaba la transmisión. Puedes perder el progreso sin guardar.</string>
+    <string name="cwt_close_message_not_linked">«Terminar en Sunshine» cierra la aplicación que abrió Sunshine y acaba la transmisión. Puedes perder el progreso sin guardar.</string>
+    <string name="cwt_quit_sunshine">Terminar en Sunshine</string>
+
+    <!-- Errors -->
+    <string name="cwt_error_not_a_code">No es un código de Centro Windows Total</string>
+    <string name="cwt_error_incomplete_code">El código está incompleto. Cópialo otra vez en el PC</string>
+    <string name="cwt_error_address">La dirección del PC no es de una red local</string>
+    <string name="cwt_error_version">Versión incompatible: actualiza Centro Windows Total o esta app</string>
+    <string name="cwt_error_expired">El código caducó o ya se usó. Genera otro en el PC</string>
+    <string name="cwt_error_rejected">El PC rechazó la solicitud</string>
+    <string name="cwt_error_fingerprint">La clave del PC cambió. Desvincula y vuelve a vincular</string>
+    <string name="cwt_error_unreachable">No se puede conectar con el PC. Comprueba que los dos estén en la misma red</string>
+    <string name="cwt_error_no_response">El PC no respondió: resultado sin confirmar</string>
+    <string name="cwt_error_forbidden">El PC no autorizó este permiso. Actívalo en Ajustes → Dispositivos vinculados</string>
+    <string name="cwt_error_revoked">Este dispositivo fue revocado en el PC. Desvincula y vuelve a vincular</string>
+    <string name="cwt_error_lan_only">Solo disponible en la red local</string>
+    <string name="cwt_error_agent">El agente de Centro Windows Total no responde</string>
+    <string name="cwt_error_generic">Error de Centro Windows Total: %1$s</string>
+</resources>

@@ -31,6 +31,8 @@ import com.limelight.LimeLog;
 import com.limelight.PcView;
 import com.limelight.R;
 import com.limelight.binding.video.MediaCodecHelper;
+import com.limelight.cwt.CwtLinkSettings;
+import com.limelight.cwt.CwtLinkStore;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.UiHelper;
 
@@ -124,6 +126,7 @@ public class StreamSettings extends Activity {
     public static class SettingsFragment extends PreferenceFragment {
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
+        private CwtLinkSettings cwtLinkSettings;
 
         private void setValue(String preferenceKey, String value) {
             ListPreference pref = (ListPreference) findPreference(preferenceKey);
@@ -271,10 +274,19 @@ public class StreamSettings extends Activity {
         }
 
         @Override
+        public void onDestroy() {
+            super.onDestroy();
+            if (cwtLinkSettings != null) {
+                cwtLinkSettings.destroy();
+            }
+        }
+
+        @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
 
             addPreferencesFromResource(R.xml.preferences);
+            cwtLinkSettings = new CwtLinkSettings(getActivity(), findPreference(CwtLinkStore.LINK_PREFERENCE_KEY));
             PreferenceScreen screen = getPreferenceScreen();
 
             // hide on-screen controls category on non touch screen devices

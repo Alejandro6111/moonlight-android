@@ -7,7 +7,7 @@ import com.limelight.binding.input.ControllerHandler;
 import com.limelight.binding.input.KeyboardTranslator;
 import com.limelight.binding.input.capture.InputCaptureManager;
 import com.limelight.binding.input.capture.InputCaptureProvider;
-import com.limelight.binding.input.touch.AbsoluteTouchContext;
+import com.limelight.binding.input.touch.DirectMouseTouchContext;
 import com.limelight.binding.input.touch.RelativeTouchContext;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.binding.input.evdev.EvdevListener;
@@ -17,10 +17,13 @@ import com.limelight.binding.video.CrashListener;
 import com.limelight.binding.video.MediaCodecDecoderRenderer;
 import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.binding.video.PerfOverlayListener;
+import com.limelight.cwt.CwtFloatingOverlay;
+import com.limelight.cwt.CwtLinkStore;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.NvConnectionListener;
 import com.limelight.nvstream.StreamConfiguration;
 import com.limelight.nvstream.http.ComputerDetails;
+import com.limelight.nvstream.http.HostHttpResponseException;
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.input.ControllerPacket;
@@ -80,7 +83,10 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.xmlpull.v1.XmlPullParserException;
+
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.security.cert.CertificateException;
@@ -96,7 +102,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private int lastButtonState = 0;
 
     // Only 2 touches are supported
+    // Only used in trackpad mode
     private final TouchContext[] touchContextMap = new TouchContext[2];
+    // Null in trackpad mode
+    private DirectMouseTouchContext directMouseTouchContext;
     private long threeFingerDownTime = 0;
 
     private static final int REFERENCE_HORIZ_RES = 1280;
@@ -147,6 +156,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private TextView notificationOverlayView;
     private int requestedNotificationOverlayVisibility = View.GONE;
     private TextView performanceOverlayView;
+    // Null if disabled in settings
+    private CwtFloatingOverlay cwtOverlay;
 
     private MediaCodecDecoderRenderer decoderRenderer;
     private boolean reportedCrash;
@@ -496,11 +507,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         inputManager.registerInputDeviceListener(keyboardTranslator, null);
 
         // Initialize touch contexts
-        for (int i = 0; i < touchContextMap.length; i++) {
-            if (!prefConfig.touchscreenTrackpad) {
-                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView);
-            }
-            else {
+        if (!prefConfig.touchscreenTrackpad) {
+            directMouseTouchContext = new DirectMouseTouchContext(conn, streamView, this::toggleKeyboard);
+        }
+        else {
+            for (int i = 0; i < touchContextMap.length; i++) {
                 touchContextMap[i] = new RelativeTouchContext(conn, i,
                         REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
                         streamView, prefConfig);
@@ -514,6 +525,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     this);
             virtualController.refreshLayout();
             virtualController.show();
+        }
+
+        if (new CwtLinkStore(this).areFloatingButtonsEnabled()) {
+            final X509Certificate hostCert = serverCert;
+            cwtOverlay = new CwtFloatingOverlay(this, streamView, appName,
+                    () -> quitSunshineApp(new ComputerDetails.AddressTuple(host, port),
+                            httpsPort, uniqueId, hostCert, preferHttps));
         }
 
         if (prefConfig.usbDriver) {
@@ -702,6 +720,9 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
             performanceOverlayView.setVisibility(View.GONE);
             notificationOverlayView.setVisibility(View.GONE);
+            if (cwtOverlay != null) {
+                cwtOverlay.setHiddenForPip(true);
+            }
 
             // Disable sensors while in PiP mode
             if (controllerHandler != null) {
@@ -725,6 +746,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
             }
 
             notificationOverlayView.setVisibility(requestedNotificationOverlayVisibility);
+
+            if (cwtOverlay != null) {
+                cwtOverlay.setHiddenForPip(false);
+            }
 
             // Enable sensors again after exiting PiP
             if (controllerHandler != null) {
@@ -1063,6 +1088,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     protected void onDestroy() {
         super.onDestroy();
 
+        if (cwtOverlay != null) {
+            cwtOverlay.destroy();
+        }
+
         if (controllerHandler != null) {
             controllerHandler.destroy();
         }
@@ -1088,7 +1117,20 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+
+        if (cwtOverlay != null) {
+            cwtOverlay.onResume();
+        }
+    }
+
+    @Override
     protected void onPause() {
+        if (cwtOverlay != null) {
+            cwtOverlay.onPause();
+        }
+
         if (isFinishing()) {
             // Stop any further input device notifications before we lose focus (and pointer capture)
             if (controllerHandler != null) {
@@ -1187,6 +1229,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
         else {
             inputCaptureProvider.disableCapture();
+
+            // We won't see the finger go up, so don't leave the mouse button stuck on the host
+            if (directMouseTouchContext != null) {
+                directMouseTouchContext.cancelTouch();
+            }
         }
 
         // Grab/ungrab system keyboard shortcuts
@@ -2047,6 +2094,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     yOffset = 0.f;
                 }
 
+                if (directMouseTouchContext != null) {
+                    return directMouseTouchContext.onTouchEvent(event, xOffset, yOffset);
+                }
+
                 int actionIndex = event.getActionIndex();
 
                 int eventX = (int)(event.getX(actionIndex) + xOffset);
@@ -2260,6 +2311,50 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     public void stageComplete(String stage) {
     }
 
+    // Like ServerHelper.doQuit(), but for the session that is being streamed
+    private void quitSunshineApp(ComputerDetails.AddressTuple address, int httpsPort, String uniqueId,
+                                 X509Certificate serverCert, boolean preferHttps) {
+        String name = appName != null ? appName : "";
+        Toast.makeText(this, getResources().getString(R.string.applist_quit_app) + " " + name + "...", Toast.LENGTH_SHORT).show();
+
+        // The host ends the stream when the app quits, which isn't an error here
+        displayedFailureDialog = true;
+
+        new Thread(() -> {
+            String message;
+            boolean stillStreaming = false;
+            try {
+                NvHTTP httpConn = new NvHTTP(address, httpsPort, uniqueId, serverCert,
+                        PlatformBinding.getCryptoProvider(this), preferHttps);
+                if (httpConn.quitApp()) {
+                    message = getResources().getString(R.string.applist_quit_success) + " " + name;
+                }
+                else {
+                    message = getResources().getString(R.string.applist_quit_fail) + " " + name;
+                    stillStreaming = true;
+                }
+            } catch (HostHttpResponseException e) {
+                message = getResources().getString(R.string.applist_quit_fail) + " " + name + " (" + e.getErrorCode() + ")";
+                stillStreaming = true;
+            } catch (IOException | XmlPullParserException e) {
+                e.printStackTrace();
+                message = getResources().getString(R.string.applist_quit_fail) + " " + name;
+            }
+
+            final String toastMessage = message;
+            final boolean keepStreaming = stillStreaming;
+            runOnUiThread(() -> {
+                Toast.makeText(this, toastMessage, Toast.LENGTH_LONG).show();
+                if (keepStreaming) {
+                    displayedFailureDialog = false;
+                }
+                else {
+                    finish();
+                }
+            });
+        }).start();
+    }
+
     private void stopConnection() {
         if (connecting || connected) {
             connecting = connected = false;
@@ -2455,6 +2550,10 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 }
 
                 updatePipAutoEnter();
+
+                if (cwtOverlay != null) {
+                    cwtOverlay.onStreamStarted();
+                }
 
                 // Hide the mouse cursor now after a short delay.
                 // Doing it before dismissing the spinner seems to be undone

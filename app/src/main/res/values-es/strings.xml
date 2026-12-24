@@ -102,7 +102,7 @@
     <string name="title_checkbox_enable_sops">Optimizar configuración del juego</string>
     <string name="summary_checkbox_enable_sops">Permitir que GFE modifique la configuración del juego para una transmisión óptima</string>
     <string name="title_checkbox_host_audio">Reproducir audio en PC</string>
-    <string name="summary_checkbox_host_audio">Reproducir audio en el ordenador y en este dispositivo</string>
+    <string name="summary_checkbox_host_audio">Si está activo, el audio suena en el PC y en este dispositivo. Si está desactivado, solo suena en este dispositivo y Sunshine mantiene el PC en silencio.</string>
     <string name="category_advanced_settings">Configuración avanzada</string>
     <string name="title_video_format">Cambiar la configuración del códec</string>
     <string name="summary_video_format">Los códecs más recientes pueden reducir los requisitos del ancho de banda del vídeo si tu dispositivo los admite. Las selecciones de los códecs pueden ignorarse si no son compatibles con el software del host o la GPU.</string>

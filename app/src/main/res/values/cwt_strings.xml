@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings -->
+    <string name="cwt_category" translatable="false">Centro Windows Total</string>
+    <string name="cwt_title_link">Link with Centro Windows Total</string>
+    <string name="cwt_summary_linked">Linked to %1$s</string>
+    <string name="cwt_summary_not_linked">Not linked — tap to paste a code</string>
+    <string name="cwt_title_floating_buttons">Show floating buttons (Capture, Clip, Close)</string>
+    <string name="cwt_link_message">On your PC, open Settings → Linked devices → Link phone in Centro Windows Total, copy the full code and paste it here.</string>
+    <string name="cwt_link">Link</string>
+    <string name="cwt_paste">Paste</string>
+    <string name="cwt_clipboard_empty">The clipboard is empty</string>
+    <string name="cwt_pairing">Approve this device on %1$s, along with the Activity, Game control and Capture permissions…</string>
+    <string name="cwt_unlink">Unlink</string>
+    <string name="cwt_unlink_message">The floating buttons will stop working until you link again. To also remove this device from the PC, revoke it in Settings → Linked devices.</string>
+
+    <!-- Floating buttons -->
+    <string name="cwt_capture">Capture the game</string>
+    <string name="cwt_clip_start">Record a clip</string>
+    <string name="cwt_clip_stop">Stop the clip</string>
+    <string name="cwt_close_game">Close game</string>
+    <string name="cwt_capturing">Saving capture…</string>
+    <string name="cwt_clip_starting">Starting clip…</string>
+    <string name="cwt_clip_saving">Saving clip…</string>
+    <string name="cwt_closing">Closing game…</string>
+    <string name="cwt_done">Done</string>
+    <string name="cwt_busy">Wait for the previous action to finish</string>
+    <string name="cwt_not_linked">Link with Centro Windows Total in Settings to use this button</string>
+
+    <!-- Close game dialog -->
+    <string name="cwt_close_title">Close %1$s?</string>
+    <string name="cwt_close_title_unknown">Close the game?</string>
+    <string name="cwt_close_message">“Close game” asks its window to close. “Quit in Sunshine” quits the app started by Sunshine and ends the stream. Unsaved progress may be lost.</string>
+    <string name="cwt_close_message_not_linked">“Quit in Sunshine” quits the app started by Sunshine and ends the stream. Unsaved progress may be lost.</string>
+    <string name="cwt_quit_sunshine">Quit in Sunshine</string>
+
+    <!-- Errors -->
+    <string name="cwt_error_not_a_code">This isn\'t a Centro Windows Total code</string>
+    <string name="cwt_error_incomplete_code">The code is incomplete. Copy it again on the PC</string>
+    <string name="cwt_error_address">The PC\'s address isn\'t on a local network</string>
+    <string name="cwt_error_version">Incompatible version: update Centro Windows Total or this app</string>
+    <string name="cwt_error_expired">The code expired or was already used. Generate another one on the PC</string>
+    <string name="cwt_error_rejected">The PC rejected the request</string>
+    <string name="cwt_error_fingerprint">The PC\'s key changed. Unlink and link again</string>
+    <string name="cwt_error_unreachable">The PC can\'t be reached. Check that both devices are on the same network</string>
+    <string name="cwt_error_no_response">The PC didn\'t answer, so the result is unconfirmed</string>
+    <string name="cwt_error_forbidden">The PC didn\'t allow this. Enable the permission in Settings → Linked devices</string>
+    <string name="cwt_error_revoked">This device was revoked on the PC. Unlink and link again</string>
+    <string name="cwt_error_lan_only">Only available on the local network</string>
+    <string name="cwt_error_agent">The Centro Windows Total agent isn\'t responding</string>
+    <string name="cwt_error_generic">Centro Windows Total error: %1$s</string>
+</resources>
