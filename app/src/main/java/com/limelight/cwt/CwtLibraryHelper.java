@@ -1,7 +1,5 @@
 package com.limelight.cwt;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -18,24 +16,7 @@ public final class CwtLibraryHelper {
 
     /** Installed games only: favorites first and then alphabetically, so that tiles keep their place. */
     public static List<CwtGame> filterAndSortInstalled(List<CwtGame> games) {
-        List<CwtGame> installed = new ArrayList<>();
-        for (CwtGame game : games) {
-            if (game.installed) {
-                installed.add(game);
-            }
-        }
-        Collections.sort(installed, (lhs, rhs) -> {
-            if (lhs.favorite != rhs.favorite) {
-                return lhs.favorite ? -1 : 1;
-            }
-            int order = sortKey(lhs).compareToIgnoreCase(sortKey(rhs));
-            return order != 0 ? order : Long.compare(lhs.id, rhs.id);
-        });
-        return installed;
-    }
-
-    private static String sortKey(CwtGame game) {
-        return game.sortName.isEmpty() ? game.name : game.sortName;
+        return CwtLibraryFilter.DEFAULT.apply(games);
     }
 
     /** Returns the virtual monitor streamed by Sunshine, or null to let the PC decide. */

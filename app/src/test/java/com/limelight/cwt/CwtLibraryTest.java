@@ -61,12 +61,43 @@ public class CwtLibraryTest {
         assertEquals(36000000, game.playtimeMs);
         assertEquals(NOW, game.lastPlayedMs);
         assertTrue(game.hasCover);
+        assertEquals(45, game.rating);
+        assertEquals(1760000000000L, game.addedMs);
+        assertEquals(CwtGame.NO_COMPLETION, game.completion);
 
         game = library.games.get(1);
         assertFalse(game.installed);
         assertFalse(game.favorite);
         assertFalse(game.hasCover);
         assertEquals(0, game.lastPlayedMs);
+        assertEquals(CwtGame.NO_RATING, game.rating);
+        assertEquals(2, game.completion);
+    }
+
+    @Test
+    public void distinguishesZeroFromNullAndMissing() {
+        List<CwtGame> games = CwtLinkClient.parseLibrary("{\"games\":[" +
+                "{\"id\":1,\"rating\":0,\"added_ms\":0,\"completion\":0}," +
+                "{\"id\":2,\"rating\":null,\"added_ms\":null,\"completion\":null}," +
+                "{\"id\":3}," +
+                "{\"id\":4,\"rating\":\"45\",\"added_ms\":\"1\",\"completion\":true}]}").games;
+        assertEquals(4, games.size());
+        assertEquals(0, games.get(0).rating);
+        assertEquals(0, games.get(0).addedMs);
+        assertEquals(0, games.get(0).completion);
+        for (CwtGame game : games.subList(1, 4)) {
+            assertEquals(CwtGame.NO_RATING, game.rating);
+            assertEquals(0, game.addedMs);
+            assertEquals(CwtGame.NO_COMPLETION, game.completion);
+        }
+    }
+
+    @Test
+    public void shortConstructorHasNoRatingDateOrCompletion() {
+        CwtGame game = game(1, "Zelda", "", true, false);
+        assertEquals(CwtGame.NO_RATING, game.rating);
+        assertEquals(0, game.addedMs);
+        assertEquals(CwtGame.NO_COMPLETION, game.completion);
     }
 
     @Test

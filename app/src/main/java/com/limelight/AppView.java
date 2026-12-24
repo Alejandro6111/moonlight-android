@@ -2,6 +2,7 @@ package com.limelight;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -10,6 +11,7 @@ import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.cwt.CwtGame;
 import com.limelight.cwt.CwtLibrary;
+import com.limelight.cwt.CwtLibraryFilterBar;
 import com.limelight.grid.AppGridAdapter;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvApp;
@@ -68,11 +70,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     private boolean showHiddenApps;
     private HashSet<Integer> hiddenAppIds = new HashSet<>();
 
+    private CwtLibraryFilterBar libraryFilterBar;
     // Null if this PC isn't linked with Centro Windows Total
     private CwtLibrary cwtLibrary;
     private long runningCwtGameId;
     private boolean cwtLaunchInProgress;
-    private AppObject contextMenuCwtGame;
+    private AppObject contextMenuApp;
     private AlertDialog closeCwtGameDialog;
 
     private final static int START_OR_RESUME_ID = 1;
@@ -151,6 +154,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                                 return;
                             }
 
+                            libraryFilterBar.setAdapter(appGridAdapter);
                             startCwtLibrary();
 
                             // Despite my best efforts to catch all conditions that could
@@ -331,6 +335,8 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         setTitle(computerName);
         label.setText(computerName);
 
+        libraryFilterBar = new CwtLibraryFilterBar(this);
+
         // Bind to the computer manager service
         bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
                 Service.BIND_AUTO_CREATE);
@@ -381,6 +387,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
 
+        libraryFilterBar.destroy();
         if (closeCwtGameDialog != null) {
             closeCwtGameDialog.dismiss();
         }
@@ -424,7 +431,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         AdapterContextMenuInfo info = (AdapterContextMenuInfo) menuInfo;
         AppObject selectedApp = (AppObject) appGridAdapter.getItem(info.position);
 
-        contextMenuCwtGame = selectedApp.isCwtGame() ? selectedApp : null;
+        contextMenuApp = selectedApp;
         if (selectedApp.isCwtGame()) {
             createCwtContextMenu(menu, selectedApp);
             return;
@@ -472,13 +479,16 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
     @Override
     public boolean onContextItemSelected(MenuItem item) {
-        if (contextMenuCwtGame != null) {
-            // The library may have been refreshed since the menu was opened, so don't use the position
-            return onCwtContextItemSelected(item, contextMenuCwtGame);
+        // The grid may have been rebuilt since the menu was opened, so don't use the position
+        final AppObject app = contextMenuApp;
+        if (app == null) {
+            return super.onContextItemSelected(item);
+        }
+        if (app.isCwtGame()) {
+            return onCwtContextItemSelected(item, app);
         }
 
         AdapterContextMenuInfo info = (AdapterContextMenuInfo) item.getMenuInfo();
-        final AppObject app = (AppObject) appGridAdapter.getItem(info.position);
         switch (item.getItemId()) {
             case START_WITH_QUIT:
                 // Display a confirmation dialog first
@@ -723,12 +733,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 boolean updated = false;
 
                     // Look through our current app list to tag the running app
-                for (int i = 0; i < appGridAdapter.getCount(); i++) {
-                    AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-                    if (existingApp.isCwtGame()) {
-                        continue;
-                    }
-
+                for (AppObject existingApp : new ArrayList<>(appGridAdapter.getSunshineApps())) {
                     // There can only be one or zero apps running.
                     if (existingApp.isRunning &&
                             existingApp.app.getAppId() == details.runningGameId) {
@@ -761,23 +766,19 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         AppView.this.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                boolean updated = false;
+                boolean renamed = false;
 
                 // First handle app updates and additions
                 for (NvApp app : appList) {
                     boolean foundExistingApp = false;
 
                     // Try to update an existing app in the list first
-                    for (int i = 0; i < appGridAdapter.getCount(); i++) {
-                        AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-                        if (existingApp.isCwtGame()) {
-                            continue;
-                        }
+                    for (AppObject existingApp : new ArrayList<>(appGridAdapter.getSunshineApps())) {
                         if (existingApp.app.getAppId() == app.getAppId()) {
                             // Found the app; update its properties
                             if (!existingApp.app.getAppName().equals(app.getAppName())) {
                                 existingApp.app.setAppName(app.getAppName());
-                                updated = true;
+                                renamed = true;
                             }
 
                             foundExistingApp = true;
@@ -793,20 +794,12 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                         // or if this app was removed then added again. Enable those shortcuts
                         // again if present.
                         shortcutHelper.enableAppShortcut(computer, app);
-
-                        updated = true;
                     }
                 }
 
                 // Next handle app removals
-                int i = 0;
-                while (i < appGridAdapter.getCount()) {
+                for (AppObject existingApp : new ArrayList<>(appGridAdapter.getSunshineApps())) {
                     boolean foundExistingApp = false;
-                    AppObject existingApp = (AppObject) appGridAdapter.getItem(i);
-                    if (existingApp.isCwtGame()) {
-                        i++;
-                        continue;
-                    }
 
                     // Check if this app is in the latest list
                     for (NvApp app : appList) {
@@ -820,19 +813,11 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                     if (!foundExistingApp) {
                         shortcutHelper.disableAppShortcut(computer, existingApp.app, "App removed from PC");
                         appGridAdapter.removeApp(existingApp);
-                        updated = true;
-
-                        // Check this same index again because the item at i+1 is now at i after
-                        // the removal
-                        continue;
                     }
-
-                    // Move on to the next item
-                    i++;
                 }
 
-                if (updated) {
-                    appGridAdapter.notifyDataSetChanged();
+                if (renamed) {
+                    appGridAdapter.onAppRenamed();
                 }
             }
         });
@@ -867,7 +852,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
         });
         UiHelper.applyStatusBarPadding(listView);
         registerForContextMenu(listView);
-        listView.requestFocus();
+        libraryFilterBar.setListView(listView);
     }
 
     /** Tile of the grid: either an app from Sunshine or a game from Centro Windows Total. */

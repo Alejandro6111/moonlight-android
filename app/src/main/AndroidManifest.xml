@@ -119,6 +119,7 @@
         <activity
             android:name=".AppView"
             android:resizeableActivity="true"
+            android:windowSoftInputMode="stateHidden"
             android:enableOnBackInvokedCallback="true"
             android:configChanges="mcc|mnc|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection">
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same colors as CwtIconButton -->
+    <color name="cwt_paper">#DCE3E6</color>
+    <color name="cwt_coral">#F2643D</color>
+    <color name="cwt_coral_fill">#33F2643D</color>
+    <color name="cwt_muted">#9BA7AD</color>
+    <color name="cwt_surface">#262E33</color>
+    <color name="cwt_border">#3A464D</color>
+
+    <!-- Rounded button of the app grid's header and filters. It's highlighted while it's selected. -->
+    <style name="CwtChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:background">@drawable/cwt_chip</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:textColor">@color/cwt_paper</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="CwtFilterChip" parent="CwtChip">
+        <item name="android:layout_marginEnd">8dp</item>
+    </style>
+
+    <style name="CwtSearchTheme" parent="android:ThemeOverlay.Material.Dark">
+        <item name="android:colorAccent">@color/cwt_coral</item>
+    </style>
+
+    <style name="CwtDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/cwt_coral</item>
+    </style>
+</resources>

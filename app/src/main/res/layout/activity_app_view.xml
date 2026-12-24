@@ -1,31 +1,205 @@
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     tools:context=".AppView" >
 
-    <FrameLayout
-        android:id="@+id/appFragmentContainer"
-        android:layout_width="fill_parent"
+    <!-- Everything here is managed by CwtLibraryFilterBar, except the name of the PC -->
+    <LinearLayout
+        android:id="@+id/cwtFilterBar"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:layout_alignParentLeft="true"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentRight="true"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentBottom="true"
-        android:layout_below="@+id/appListText"/>
-    
-    <TextView
-        android:id="@+id/appListText"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_centerHorizontal="true"
-        android:layout_alignParentTop="true"
-        android:gravity="center"
-        android:paddingTop="5dp"
-        android:paddingBottom="5dp"
-        android:preferKeepClear="true"
-        android:textSize="28sp"/>
+        android:orientation="vertical">
 
-</RelativeLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dp"
+            android:paddingTop="4dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:id="@+id/appListText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:preferKeepClear="true"
+                android:singleLine="true"
+                android:textSize="22sp"/>
+
+            <TextView
+                android:id="@+id/cwtGameCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:maxLines="1"
+                android:textColor="@color/cwt_muted"
+                android:textSize="13sp"
+                android:visibility="gone"
+                tools:visibility="visible"
+                tools:text="12 / 42" />
+
+            <ImageView
+                android:id="@+id/cwtSearchButton"
+                style="@style/CwtChip"
+                android:layout_width="44dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/cwt_search"
+                android:scaleType="center"
+                android:src="@drawable/ic_cwt_search"
+                android:tint="@color/cwt_icon" />
+
+            <TextView
+                android:id="@+id/cwtSortButton"
+                style="@style/CwtChip"
+                android:layout_marginStart="8dp"
+                android:drawableStart="@drawable/ic_cwt_sort"
+                android:drawablePadding="6dp"
+                tools:text="@string/cwt_sort_favorites" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/cwtSearchRow"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginLeft="12dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginRight="12dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/cwt_search_field"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <!-- The search isn't kept when the activity is recreated, so its text isn't either -->
+            <EditText
+                android:id="@+id/cwtSearchText"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="@string/cwt_search_hint"
+                android:imeOptions="actionSearch|flagNoExtractUi|flagNoFullscreen"
+                android:importantForAutofill="no"
+                android:inputType="textNoSuggestions"
+                android:paddingLeft="16dp"
+                android:paddingRight="8dp"
+                android:saveEnabled="false"
+                android:singleLine="true"
+                android:textColor="@color/cwt_paper"
+                android:textColorHint="@color/cwt_muted"
+                android:textSize="15sp"
+                android:theme="@style/CwtSearchTheme" />
+
+            <ImageView
+                android:id="@+id/cwtSearchClear"
+                android:layout_width="44dp"
+                android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/cwt_search_clear"
+                android:focusable="true"
+                android:scaleType="center"
+                android:src="@drawable/ic_cwt_close" />
+        </LinearLayout>
+
+        <HorizontalScrollView
+            android:id="@+id/cwtFilterChips"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:paddingLeft="12dp"
+            android:paddingTop="4dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="4dp"
+            android:scrollbars="none"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/cwtFilterFavorites"
+                    style="@style/CwtFilterChip"
+                    android:text="@string/cwt_filter_favorites" />
+
+                <TextView
+                    android:id="@+id/cwtFilterPlayed"
+                    style="@style/CwtFilterChip"
+                    android:text="@string/cwt_filter_played" />
+
+                <TextView
+                    android:id="@+id/cwtFilterUnplayed"
+                    style="@style/CwtFilterChip"
+                    android:text="@string/cwt_filter_unplayed" />
+
+                <TextView
+                    android:id="@+id/cwtFilterStore"
+                    style="@style/CwtFilterChip"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    android:text="@string/cwt_filter_store" />
+
+                <TextView
+                    android:id="@+id/cwtFilterRating"
+                    style="@style/CwtFilterChip"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    android:text="@string/cwt_filter_rating" />
+
+                <TextView
+                    android:id="@+id/cwtFilterClear"
+                    style="@style/CwtFilterChip"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    android:text="@string/cwt_filter_clear" />
+            </LinearLayout>
+        </HorizontalScrollView>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <FrameLayout
+            android:id="@+id/appFragmentContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <LinearLayout
+            android:id="@+id/cwtEmptyState"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:gravity="center"
+                android:text="@string/cwt_no_matching_games"
+                android:textColor="@color/cwt_muted"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/cwtEmptyStateClear"
+                style="@style/CwtChip"
+                android:text="@string/cwt_clear_filters" />
+        </LinearLayout>
+    </FrameLayout>
+
+</LinearLayout>

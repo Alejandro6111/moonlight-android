@@ -338,7 +338,10 @@ public final class CwtLinkClient {
                     CwtJson.getBoolean(game, "favorite"),
                     CwtJson.getLong(game, "playtime_ms"),
                     CwtJson.getLong(game, "last_played_ms"),
-                    CwtJson.getBoolean(game, "has_cover")));
+                    CwtJson.getBoolean(game, "has_cover"),
+                    CwtJson.getIntOrDefault(game, "rating", CwtGame.NO_RATING),
+                    CwtJson.getLong(game, "added_ms"),
+                    CwtJson.getIntOrDefault(game, "completion", CwtGame.NO_COMPLETION)));
         }
         return new CwtLibraryResult(CwtJson.getString(json, "etag"), false, games, text);
     }

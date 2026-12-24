@@ -12,6 +12,7 @@ import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.cwt.CwtCoverLoader;
 import com.limelight.cwt.CwtGame;
+import com.limelight.cwt.CwtLibraryFilter;
 import com.limelight.grid.assets.CachedAppAssetLoader;
 import com.limelight.grid.assets.DiskAssetLoader;
 import com.limelight.grid.assets.MemoryAssetLoader;
@@ -22,8 +23,10 @@ import com.limelight.preferences.PreferenceConfiguration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @SuppressWarnings("unchecked")
@@ -40,7 +43,11 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     private Set<Integer> hiddenAppIds = new HashSet<>();
     // Only apps from Sunshine. The CWT games are kept apart and always shown after them.
     private ArrayList<AppView.AppObject> allApps = new ArrayList<>();
-    private final ArrayList<AppView.AppObject> cwtGames = new ArrayList<>();
+    private final ArrayList<CwtGame> cwtGames = new ArrayList<>();
+    // Tiles of all the CWT games by ID, including those hidden by the filter
+    private final Map<Long, AppView.AppObject> allCwtGames = new HashMap<>();
+    private int visibleCwtGameCount;
+    private CwtLibraryFilter libraryFilter = CwtLibraryFilter.DEFAULT;
     private CwtCoverLoader cwtCoverLoader;
 
     public AppGridAdapter(Context context, PreferenceConfiguration prefs, ComputerDetails computer, String uniqueId, boolean showHiddenApps) {
@@ -57,23 +64,41 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         this.hiddenAppIds.clear();
         this.hiddenAppIds.addAll(newHiddenAppIds);
 
-        if (hideImmediately) {
-            // Reconstruct the itemList with the new hidden app set
-            itemList.clear();
-            for (AppView.AppObject app : allApps) {
-                app.isHidden = hiddenAppIds.contains(app.app.getAppId());
+        for (AppView.AppObject app : allApps) {
+            app.isHidden = hiddenAppIds.contains(app.app.getAppId());
+        }
 
-                if (!app.isHidden || showHiddenApps) {
-                    itemList.add(app);
-                }
-            }
-            itemList.addAll(cwtGames);
+        if (hideImmediately) {
+            rebuildVisibleItems();
         }
         else {
-            // Just update the isHidden state to show the correct UI indication
-            for (AppView.AppObject app : allApps) {
-                app.isHidden = hiddenAppIds.contains(app.app.getAppId());
+            // Just show the correct UI indication
+            notifyDataSetChanged();
+        }
+    }
+
+    /** Must be called after renaming an app, since it may affect the order and the search. */
+    public void onAppRenamed() {
+        rebuildVisibleItems();
+    }
+
+    private void rebuildVisibleItems() {
+        // Without CWT games there are no controls for their filters, so they can't hide everything else
+        CwtLibraryFilter filter = cwtGames.isEmpty() ? libraryFilter.withoutCwtOnlyFilters() : libraryFilter;
+
+        sortList(allApps, filter.sortOrder == CwtLibraryFilter.SortOrder.NAME_DESC);
+
+        itemList.clear();
+        for (AppView.AppObject app : allApps) {
+            if ((!app.isHidden || showHiddenApps) && filter.matchesSunshineApp(app.app.getAppName())) {
+                itemList.add(app);
             }
+        }
+
+        List<CwtGame> visibleCwtGames = filter.apply(cwtGames);
+        visibleCwtGameCount = visibleCwtGames.size();
+        for (CwtGame game : visibleCwtGames) {
+            itemList.add(allCwtGames.get(game.id));
         }
 
         notifyDataSetChanged();
@@ -130,17 +155,14 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         }
     }
 
-    private static void sortList(List<AppView.AppObject> list) {
-        Collections.sort(list, new Comparator<AppView.AppObject>() {
+    private static void sortList(List<AppView.AppObject> list, boolean descending) {
+        Comparator<AppView.AppObject> comparator = new Comparator<AppView.AppObject>() {
             @Override
             public int compare(AppView.AppObject lhs, AppView.AppObject rhs) {
-                if (lhs.isCwtGame() || rhs.isCwtGame()) {
-                    // CWT games go last and keep their order, since the sort is stable
-                    return Boolean.compare(lhs.isCwtGame(), rhs.isCwtGame());
-                }
                 return lhs.app.getAppName().toLowerCase().compareTo(rhs.app.getAppName().toLowerCase());
             }
-        });
+        };
+        Collections.sort(list, descending ? Collections.reverseOrder(comparator) : comparator);
     }
 
     public void addApp(AppView.AppObject app) {
@@ -149,25 +171,21 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
 
         // Always add the app to the all apps list
         allApps.add(app);
-        sortList(allApps);
 
-        // Add the app to the adapter data if it's not hidden
         if (showHiddenApps || !app.isHidden) {
             // Queue a request to fetch this bitmap into cache
             loader.queueCacheLoad(app.app);
-
-            // Add the app to our sorted list
-            itemList.add(app);
-            sortList(itemList);
         }
+
+        rebuildVisibleItems();
     }
 
     public void removeApp(AppView.AppObject app) {
-        itemList.remove(app);
         allApps.remove(app);
+        rebuildVisibleItems();
     }
 
-    /** Apps from Sunshine, including the hidden ones. */
+    /** Apps from Sunshine, including those hidden by the user or by the filter. */
     public List<AppView.AppObject> getSunshineApps() {
         return Collections.unmodifiableList(allApps);
     }
@@ -178,20 +196,38 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
 
     /** Requires a cover loader. */
     public void setCwtGames(List<CwtGame> games, long runningGameId) {
-        itemList.removeAll(cwtGames);
         cwtGames.clear();
+        cwtGames.addAll(games);
+        allCwtGames.clear();
         for (CwtGame game : games) {
             AppView.AppObject app = new AppView.AppObject(game);
             app.isRunning = game.id == runningGameId;
-            cwtGames.add(app);
+            allCwtGames.put(game.id, app);
         }
-        itemList.addAll(cwtGames);
-        notifyDataSetChanged();
+        rebuildVisibleItems();
+    }
+
+    /** Installed CWT games, including those hidden by the filter. */
+    public List<CwtGame> getCwtGames() {
+        return Collections.unmodifiableList(cwtGames);
+    }
+
+    public int getTotalCwtGameCount() {
+        return cwtGames.size();
+    }
+
+    public int getVisibleCwtGameCount() {
+        return visibleCwtGameCount;
+    }
+
+    public void setLibraryFilter(CwtLibraryFilter filter) {
+        libraryFilter = filter;
+        rebuildVisibleItems();
     }
 
     public void setRunningCwtGame(long runningGameId) {
         boolean updated = false;
-        for (AppView.AppObject app : cwtGames) {
+        for (AppView.AppObject app : allCwtGames.values()) {
             boolean isRunning = app.cwtGame.id == runningGameId;
             updated |= app.isRunning != isRunning;
             app.isRunning = isRunning;
@@ -206,6 +242,8 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         super.clear();
         allApps.clear();
         cwtGames.clear();
+        allCwtGames.clear();
+        visibleCwtGameCount = 0;
     }
 
     @Override

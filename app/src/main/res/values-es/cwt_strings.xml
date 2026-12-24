@@ -35,6 +35,35 @@
     <string name="cwt_no_sunshine_apps">Las aplicaciones de Sunshine aún no han cargado. Inténtalo de nuevo en un momento</string>
     <string name="cwt_library_forbidden">Para ver aquí tus juegos, activa el permiso Biblioteca de este dispositivo en Centro Windows Total, en Ajustes → Dispositivos vinculados</string>
 
+    <!-- Filters of the app grid -->
+    <string name="cwt_search">Buscar</string>
+    <string name="cwt_search_hint">Buscar juegos…</string>
+    <string name="cwt_search_clear">Borrar búsqueda</string>
+    <string name="cwt_sort_title">Ordenar por</string>
+    <string name="cwt_sort_description">Ordenar por: %1$s</string>
+    <string name="cwt_sort_favorites">Favoritos</string>
+    <string name="cwt_sort_last_played">Recientes</string>
+    <string name="cwt_sort_playtime_desc">Más jugados</string>
+    <string name="cwt_sort_playtime_asc">Menos jugados</string>
+    <string name="cwt_sort_rating">Valoración</string>
+    <string name="cwt_sort_added">Añadidos</string>
+    <string name="cwt_filter_favorites">★ Favoritos</string>
+    <string name="cwt_filter_played">Jugados</string>
+    <string name="cwt_filter_unplayed">Sin jugar</string>
+    <string name="cwt_filter_store">Tienda</string>
+    <string name="cwt_filter_store_value">Tienda: %1$s</string>
+    <string name="cwt_filter_store_all">Todas (%1$d)</string>
+    <string name="cwt_filter_rating">Nota</string>
+    <string name="cwt_filter_rating_value">Nota: %1$s</string>
+    <string name="cwt_filter_rating_any">Cualquiera</string>
+    <string name="cwt_filter_rating_four">4★ o más</string>
+    <string name="cwt_filter_rating_three">3★ o más</string>
+    <string name="cwt_filter_rating_rated">Con nota</string>
+    <string name="cwt_filter_rating_unrated">Sin nota</string>
+    <string name="cwt_filter_clear">Limpiar</string>
+    <string name="cwt_no_matching_games">Ningún juego coincide con estos filtros</string>
+    <string name="cwt_clear_filters">Limpiar filtros</string>
+
     <!-- Close game dialog -->
     <string name="cwt_close_title">¿Cerrar %1$s?</string>
     <string name="cwt_close_title_unknown">¿Cerrar el juego?</string>

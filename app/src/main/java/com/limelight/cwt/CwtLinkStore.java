@@ -89,6 +89,26 @@ public final class CwtLinkStore {
         return settings.getBoolean(FLOATING_BUTTONS_PREFERENCE_KEY, true);
     }
 
+    /** The search isn't persisted, so it's always empty. */
+    public CwtLibraryFilter loadLibraryFilter() {
+        return CwtLibraryFilter.DEFAULT
+                .withSortOrder(CwtLibraryFilter.SortOrder.fromKey(prefs.getString("library_sort", null)))
+                .withOnlyFavorites(prefs.getBoolean("library_only_favorites", false))
+                .withPlayFilter(CwtLibraryFilter.PlayFilter.fromKey(prefs.getString("library_play", null)))
+                .withRatingFilter(CwtLibraryFilter.RatingFilter.fromKey(prefs.getString("library_rating", null)))
+                .withSource(prefs.getString("library_source", ""));
+    }
+
+    public void saveLibraryFilter(CwtLibraryFilter filter) {
+        prefs.edit()
+                .putString("library_sort", filter.sortOrder.key)
+                .putBoolean("library_only_favorites", filter.onlyFavorites)
+                .putString("library_play", filter.playFilter.key)
+                .putString("library_rating", filter.ratingFilter.key)
+                .putString("library_source", filter.source)
+                .apply();
+    }
+
     /** Center of the floating buttons relative to the video, where 0 and 1 are its edges. */
     public float getButtonsX() {
         return prefs.getFloat("buttons_x", DEFAULT_X);

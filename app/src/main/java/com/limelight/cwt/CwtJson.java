@@ -64,6 +64,12 @@ final class CwtJson {
         return value instanceof Number ? ((Number)value).longValue() : 0;
     }
 
+    /** Unlike getLong(), it distinguishes a null from a 0. */
+    static int getIntOrDefault(Map<String, Object> object, String key, int defaultValue) {
+        Object value = object.get(key);
+        return value instanceof Number ? ((Number)value).intValue() : defaultValue;
+    }
+
     static boolean getBoolean(Map<String, Object> object, String key) {
         return Boolean.TRUE.equals(object.get(key));
     }

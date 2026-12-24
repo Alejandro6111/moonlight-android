@@ -36,6 +36,42 @@
     <string name="cwt_no_sunshine_apps">Sunshine\'s apps haven\'t loaded yet. Try again in a moment</string>
     <string name="cwt_library_forbidden">To see your games here, enable the Library permission for this device in Centro Windows Total, under Settings → Linked devices</string>
 
+    <!-- Filters of the app grid -->
+    <string name="cwt_search">Search</string>
+    <string name="cwt_search_hint">Search games…</string>
+    <string name="cwt_search_clear">Clear search</string>
+    <string name="cwt_game_count" translatable="false">%1$d</string>
+    <string name="cwt_game_count_filtered" translatable="false">%1$d / %2$d</string>
+    <string name="cwt_sort_title">Sort by</string>
+    <string name="cwt_sort_description">Sort by: %1$s</string>
+    <string name="cwt_sort_favorites">Favorites</string>
+    <string name="cwt_sort_name_asc" translatable="false">A–Z</string>
+    <string name="cwt_sort_name_desc" translatable="false">Z–A</string>
+    <string name="cwt_sort_last_played">Recent</string>
+    <string name="cwt_sort_playtime_desc">Most played</string>
+    <string name="cwt_sort_playtime_asc">Least played</string>
+    <string name="cwt_sort_rating">Rating</string>
+    <string name="cwt_sort_added">Date added</string>
+    <string name="cwt_filter_favorites">★ Favorites</string>
+    <string name="cwt_filter_played">Played</string>
+    <string name="cwt_filter_unplayed">Unplayed</string>
+    <string name="cwt_filter_store">Store</string>
+    <string name="cwt_filter_store_value">Store: %1$s</string>
+    <string name="cwt_filter_store_all">All (%1$d)</string>
+    <string name="cwt_filter_store_count" translatable="false">%1$s (%2$d)</string>
+    <string name="cwt_filter_rating">Rating</string>
+    <string name="cwt_filter_rating_value">Rating: %1$s</string>
+    <string name="cwt_filter_rating_any">Any</string>
+    <string name="cwt_filter_rating_four">4★ or more</string>
+    <string name="cwt_filter_rating_three">3★ or more</string>
+    <string name="cwt_filter_rating_four_short" translatable="false">4★+</string>
+    <string name="cwt_filter_rating_three_short" translatable="false">3★+</string>
+    <string name="cwt_filter_rating_rated">Rated</string>
+    <string name="cwt_filter_rating_unrated">Unrated</string>
+    <string name="cwt_filter_clear">Clear</string>
+    <string name="cwt_no_matching_games">No games match these filters</string>
+    <string name="cwt_clear_filters">Clear filters</string>
+
     <!-- Close game dialog -->
     <string name="cwt_close_title">Close %1$s?</string>
     <string name="cwt_close_title_unknown">Close the game?</string>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#40FFFFFF">
+    <item>
+        <selector>
+            <item android:state_focused="true" android:state_selected="true">
+                <shape>
+                    <corners android:radius="18dp" />
+                    <solid android:color="@color/cwt_coral_fill" />
+                    <stroke android:width="2dp" android:color="@color/cwt_paper" />
+                </shape>
+            </item>
+            <item android:state_focused="true">
+                <shape>
+                    <corners android:radius="18dp" />
+                    <solid android:color="@color/cwt_border" />
+                    <stroke android:width="2dp" android:color="@color/cwt_paper" />
+                </shape>
+            </item>
+            <item android:state_selected="true">
+                <shape>
+                    <corners android:radius="18dp" />
+                    <solid android:color="@color/cwt_coral_fill" />
+                    <stroke android:width="1dp" android:color="@color/cwt_coral" />
+                </shape>
+            </item>
+            <item>
+                <shape>
+                    <corners android:radius="18dp" />
+                    <solid android:color="@color/cwt_surface" />
+                    <stroke android:width="1dp" android:color="@color/cwt_border" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>
